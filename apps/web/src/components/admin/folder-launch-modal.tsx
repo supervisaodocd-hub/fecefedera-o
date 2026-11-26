@@ -1,0 +1,330 @@
+import { useState, useRef, useEffect } from 'react';
+import type { RecordModel } from 'pocketbase';
+import { X, Plus, Camera, Image as ImageIcon, CheckCircle2, Package, AlertTriangle, Sparkles, MapPin } from 'lucide-react';
+import { pb } from '@/lib/platform';
+
+interface Props {
+  folderKey: string;
+  folderName: string;
+  user: RecordModel;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSuccess }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [existingAssets, setExistingAssets] = useState<RecordModel[]>([]);
+
+  const [name, setName] = useState('');
+  const [number, setNumber] = useState('');
+  const [description, setDescription] = useState('');
+  const [location, setLocation] = useState('');
+  const [value, setValue] = useState('');
+  const [acquired, setAcquired] = useState('');
+  const [responsible, setResponsible] = useState(String(user.name || ''));
+  const [status, setStatus] = useState('Em uso');
+  const [coverPhoto, setCoverPhoto] = useState<File | null>(null);
+  const [extraPhotos, setExtraPhotos] = useState<File[]>([]);
+
+  const [title, setTitle] = useState('');
+  const [details, setDetails] = useState('');
+  const [extraFiles, setExtraFiles] = useState<File[]>([]);
+
+  const coverRef = useRef<HTMLInputElement>(null);
+  const coverCamRef = useRef<HTMLInputElement>(null);
+  const extraRef = useRef<HTMLInputElement>(null);
+  const extraCamRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (folderKey === 'assets') {
+      pb.collection('assets').getFullList({ sort: '-created' }).then(setExistingAssets).catch(() => {});
+    }
+  }, [folderKey]);
+
+  const duplicateAsset = number.trim()
+    ? existingAssets.find((a) => String(a.number || '').trim().toLowerCase() === number.trim().toLowerCase())
+    : undefined;
+
+  const matchingAssets = name.trim().length >= 2
+    ? existingAssets.filter((a) => String(a.name || '').toLowerCase().includes(name.trim().toLowerCase()))
+    : [];
+
+  const suggestedDescriptions = Array.from(new Set(
+    matchingAssets.map((a) => String(a.description || '').trim()).filter(Boolean)
+  )).slice(0, 4);
+
+  const suggestedValues = Array.from(new Set(
+    matchingAssets.map((a) => Number(a.value)).filter((v) => !isNaN(v) && v > 0)
+  )).slice(0, 4);
+
+  const savedLocations = Array.from(new Set(
+    existingAssets.map((a) => String(a.location || '').trim()).filter(Boolean)
+  ));
+
+  function handleAddExtraPhotos(newFiles: FileList | null) {
+    if (!newFiles) return;
+    setExtraPhotos((prev) => [...prev, ...Array.from(newFiles)]);
+  }
+
+  function removeExtraPhoto(idx: number) {
+    setExtraPhotos((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (folderKey === 'assets' && duplicateAsset) {
+      alert(`O número de patrimônio "${number.trim()}" já pertence ao item "${duplicateAsset.name}".`);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      if (folderKey === 'assets') {
+        if (!name.trim() || !number.trim()) {
+          alert('Preencha Nome do bem e Número de patrimônio.');
+          setBusy(false);
+          return;
+        }
+
+        const assetFd = new FormData();
+        assetFd.append('name', name.trim());
+        assetFd.append('number', number.trim());
+        assetFd.append('description', description.trim());
+        assetFd.append('location', location.trim());
+        if (value) assetFd.append('value', String(Number(value)));
+        if (acquired) assetFd.append('acquired', acquired);
+        assetFd.append('responsible', responsible.trim());
+        assetFd.append('status', status);
+        if (coverPhoto) assetFd.append('photos', coverPhoto);
+        extraPhotos.forEach((f) => assetFd.append('photos', f));
+        await pb.collection('assets').create(assetFd);
+
+        const feedFd = new FormData();
+        const valorFmt = value ? `R$ ${Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : 'Não informado';
+        const dataFmt = acquired ? new Date(acquired + 'T12:00:00').toLocaleDateString('pt-BR') : 'Não informada';
+        const resumo = [
+          `📦 NOVO LANÇAMENTO DE PATRIMÔNIO`,
+          `• Bem: ${name.trim()} (Patrimônio nº ${number.trim()})`,
+          `• Local: ${location.trim() || 'Não informado'} | Situação: ${status}`,
+          `• Valor: ${valorFmt} | Aquisição: ${dataFmt}`,
+          `• Responsável: ${responsible.trim() || 'Não definido'}`,
+          description.trim() ? `• Descrição: ${description.trim()}` : ''
+        ].filter(Boolean).join('\n');
+
+        feedFd.append('content', resumo);
+        feedFd.append('folder_key', folderKey);
+        feedFd.append('folder_name', folderName);
+        feedFd.append('author', user.id);
+        feedFd.append('author_name', String(user.name || user.email || 'Membro'));
+        feedFd.append('author_role', String(user.role || 'Membro'));
+        feedFd.append('likes', JSON.stringify([]));
+        feedFd.append('comments', JSON.stringify([]));
+        if (coverPhoto) feedFd.append('attachments', coverPhoto);
+        extraPhotos.forEach((f) => feedFd.append('attachments', f));
+        await pb.collection('feed_posts').create(feedFd);
+      } else {
+        const feedFd = new FormData();
+        const resumo = `📁 LANÇAMENTO EM ${folderName.toUpperCase()}\n• Título: ${title.trim()}\n${details.trim() ? `• Detalhes: ${details.trim()}` : ''}`;
+        feedFd.append('content', resumo);
+        feedFd.append('folder_key', folderKey);
+        feedFd.append('folder_name', folderName);
+        feedFd.append('author', user.id);
+        feedFd.append('author_name', String(user.name || user.email || 'Membro'));
+        feedFd.append('author_role', String(user.role || 'Membro'));
+        feedFd.append('likes', JSON.stringify([]));
+        feedFd.append('comments', JSON.stringify([]));
+        extraFiles.forEach((f) => feedFd.append('attachments', f));
+        await pb.collection('feed_posts').create(feedFd);
+      }
+
+      onSuccess();
+      onClose();
+    } catch (err) {
+      console.error(err);
+      alert('Erro ao salvar lançamento.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const inputStyle = { width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', outline: 'none', boxSizing: 'border-box' as const };
+  const labelStyle = { display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#1e293b', marginBottom: '4px' };
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+      <div style={{ background: '#fff', borderRadius: '14px', width: '100%', maxWidth: '650px', maxHeight: '92vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)' }}>
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#e7f3ff', color: '#1877f2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Package size={20} /></div>
+            <div>
+              <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>Novo Lançamento: {folderName}</h2>
+              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Salva na pasta oficial, no histórico e publica no Feed</span>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={18} /></button>
+        </div>
+
+        <form onSubmit={handleSubmit} style={{ padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {folderKey === 'assets' ? (
+            <>
+              <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={labelStyle}>Nome do bem *</label>
+                  <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Cadeira Giratória, Monitor..." style={inputStyle} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Número de patrimônio *</label>
+                  <input required value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Ex: PAT-00142" style={{ ...inputStyle, borderColor: duplicateAsset ? '#dc2626' : '#cbd5e1', background: duplicateAsset ? '#fef2f2' : '#fff' }} />
+                </div>
+              </div>
+
+              {duplicateAsset && (
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '10px 12px', color: '#b91c1c', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
+                  <AlertTriangle size={18} style={{ flexShrink: 0 }} />
+                  <span>Número bloqueado! "{number}" já pertence a: <strong>{duplicateAsset.name}</strong>.</span>
+                </div>
+              )}
+
+              {suggestedDescriptions.length > 0 && (
+                <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '10px 12px' }}>
+                  <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#1d4ed8', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}><Sparkles size={14} /> Descrições sugeridas para "{name}":</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {suggestedDescriptions.map((desc, idx) => (
+                      <button key={idx} type="button" onClick={() => setDescription(desc)} style={{ background: '#fff', border: '1px solid #93c5fd', borderRadius: '6px', padding: '5px 9px', fontSize: '0.78rem', color: '#1e3a8a', cursor: 'pointer', textAlign: 'left' }}>
+                        {desc.length > 70 ? desc.slice(0, 70) + '...' : desc}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label style={labelStyle}>Descrição</label>
+                <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Marca, modelo, estado de conservação..." style={inputStyle} />
+              </div>
+
+              <div>
+                <label style={labelStyle}>Local / Onde está o item *</label>
+                <input required value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Digite um novo local ou escolha abaixo..." style={inputStyle} />
+                {savedLocations.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
+                    {savedLocations.map((loc, idx) => (
+                      <button key={idx} type="button" onClick={() => setLocation(loc)} style={{ background: location === loc ? '#1877f2' : '#f1f5f9', color: location === loc ? '#fff' : '#334155', border: '1px solid #cbd5e1', borderRadius: '14px', padding: '3px 10px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <MapPin size={11} /> {loc}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={labelStyle}>Valor (R$)</label>
+                  <input type="number" step="0.01" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0,00" style={inputStyle} />
+                  {suggestedValues.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '5px' }}>
+                      {suggestedValues.map((val, idx) => (
+                        <button key={idx} type="button" onClick={() => setValue(String(val))} style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', borderRadius: '12px', padding: '2px 8px', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}>
+                          R$ {val.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <label style={labelStyle}>Data de aquisição</label>
+                  <input type="date" value={acquired} onChange={(e) => setAcquired(e.target.value)} style={inputStyle} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Situação *</label>
+                  <select value={status} onChange={(e) => setStatus(e.target.value)} style={inputStyle}>
+                    <option value="Em uso">Em uso</option>
+                    <option value="Disponível">Disponível (Não está em uso)</option>
+                    <option value="Em manutenção">Em manutenção</option>
+                    <option value="Inativo">Inativo / Baixado</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label style={labelStyle}>Responsável</label>
+                <input value={responsible} onChange={(e) => setResponsible(e.target.value)} placeholder="Nome do setor ou pessoa responsável" style={inputStyle} />
+              </div>
+
+              <div style={{ background: '#f8fafc', border: '1px dashed #94a3b8', borderRadius: '10px', padding: '12px' }}>
+                <label style={labelStyle}>Foto de Capa (Principal do bem)</label>
+                <input ref={coverCamRef} type="file" accept="image/*" capture="environment" onChange={(e) => setCoverPhoto(e.target.files?. || null)} style={{ display: 'none' }} />
+                <input ref={coverRef} type="file" accept="image/*" onChange={(e) => setCoverPhoto(e.target.files?. || null)} style={{ display: 'none' }} />
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
+                  <button type="button" onClick={() => coverCamRef.current?.click()} style={{ background: '#1877f2', color: '#fff', border: 'none', padding: '7px 12px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Camera size={16} /> Tirar Foto (Câmera)
+                  </button>
+                  <button type="button" onClick={() => coverRef.current?.click()} style={{ background: '#e2e8f0', color: '#0f172a', border: 'none', padding: '7px 12px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <ImageIcon size={16} /> Escolher da Galeria
+                  </button>
+                  {coverPhoto && <span style={{ fontSize: '0.8rem', color: '#166534', fontWeight: 700 }}>✅ {coverPhoto.name}</span>}
+                </div>
+              </div>
+
+              <div style={{ background: '#f8fafc', border: '1px dashed #94a3b8', borderRadius: '10px', padding: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <label style={{ ...labelStyle, margin: 0 }}>Fotos Complementares ({extraPhotos.length} adicionadas)</label>
+                  <input ref={extraCamRef} type="file" accept="image/*" capture="environment" onChange={(e) => { handleAddExtraPhotos(e.target.files); e.target.value = ''; }} style={{ display: 'none' }} />
+                  <input ref={extraRef} type="file" accept="image/*" multiple onChange={(e) => { handleAddExtraPhotos(e.target.files); e.target.value = ''; }} style={{ display: 'none' }} />
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button type="button" onClick={() => extraCamRef.current?.click()} style={{ background: '#0f172a', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <Camera size={14} /> + Câmera
+                    </button>
+                    <button type="button" onClick={() => extraRef.current?.click()} style={{ background: '#334155', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <Plus size={14} /> + Galeria
+                    </button>
+                  </div>
+                </div>
+                {extraPhotos.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
+                    {extraPhotos.map((file, idx) => (
+                      <span key={idx} style={{ background: '#e2e8f0', padding: '4px 10px', borderRadius: '16px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <ImageIcon size={13} /> {file.name}
+                        <button type="button" onClick={() => removeExtraPhoto(idx)} style={{ background: 'none', border: 'none', color: '#dc2626', fontWeight: 700, cursor: 'pointer', padding: 0 }}>×</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <label style={labelStyle}>Título / Assunto do Lançamento *</label>
+                <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`Ex: Registro em ${folderName}`} style={inputStyle} />
+              </div>
+              <div>
+                <label style={labelStyle}>Descrição / Detalhes</label>
+                <textarea rows={4} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Descreva os detalhes deste lançamento..." style={inputStyle} />
+              </div>
+              <div>
+                <label style={labelStyle}>Anexar Documentos ou Fotos</label>
+                <input type="file" multiple onChange={(e) => setExtraFiles(Array.from(e.target.files || []))} style={inputStyle} />
+              </div>
+            </>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', borderTop: '1px solid #e2e8f0', paddingTop: '14px', marginTop: '4px' }}>
+            <button type="button" onClick={onClose} style={{ background: '#f1f5f9', color: '#334155', border: 'none', padding: '9px 16px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}>Cancelar</button>
+            <button
+              type="submit"
+              disabled={busy || Boolean(duplicateAsset)}
+              style={{
+                background: duplicateAsset ? '#94a3b8' : '#1877f2',
+                color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontWeight: 700,
+                cursor: duplicateAsset ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+              }}
+            >
+              <CheckCircle2 size={17} /> {busy ? 'Salvando...' : 'Salvar Lançamento e Publicar'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

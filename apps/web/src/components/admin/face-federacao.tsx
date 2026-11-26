@@ -6,6 +6,7 @@ import {
   Bookmark, Users, Sparkles
 } from 'lucide-react';
 import { pb } from '@/lib/platform';
+import { FolderLaunchModal } from '@/components/admin/folder-launch-modal';
 
 export const FEDERATION_FOLDERS = [
   { key: 'financeiro', name: 'Financeiro & Contas', color: '#10b981' },
@@ -29,6 +30,7 @@ export function FaceFederacao({ user, onNavigateFolder }: { user: RecordModel; o
   const [targetFolder, setTargetFolder] = useState('documentos');
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [launchModal, setLaunchModal] = useState<{key: string; name: string} | null>(null);
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -100,7 +102,7 @@ export function FaceFederacao({ user, onNavigateFolder }: { user: RecordModel; o
   const firstName = String(user.name || 'Membro').split(' ');
 
   return (
-    <div style={{ background: '#f0f2f5', minHeight: '100vh', margin: '-20px', fontFamily: 'system-ui, sans-serif' }}>
+    <div style={{ background: '#f0f2f5', minHeight: '100vh', margin: 0, width: '100%', overflowX: 'hidden', fontFamily: 'system-ui, sans-serif' }}>
       <header style={{ background: '#fff', height: '56px', padding: '0 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.1)', position: 'sticky', top: 0, zIndex: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#1877f2', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '1.4rem' }}>f</div>
@@ -124,7 +126,7 @@ export function FaceFederacao({ user, onNavigateFolder }: { user: RecordModel; o
         </div>
       </header>
 
-      <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '20px 16px', display: 'grid', gridTemplateColumns: '250px 1fr 260px', gap: '20px', alignItems: 'start' }}>
+      <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '20px 16px', display: 'grid', gridTemplateColumns: 'minmax(220px, 250px) minmax(0, 1fr) minmax(220px, 260px)', gap: '20px', alignItems: 'start' }}>
         <aside style={{ position: 'sticky', top: '72px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <button type="button" onClick={() => { setTab('profile'); setFolderFilter(null); }} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px', borderRadius: '8px', border: 'none', background: tab === 'profile' ? '#e4e6eb' : 'transparent', cursor: 'pointer', textAlign: 'left' }}>
             <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#1877f2', color: '#fff', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{initials}</div>
@@ -135,7 +137,12 @@ export function FaceFederacao({ user, onNavigateFolder }: { user: RecordModel; o
           </button>
           <div style={{ borderTop: '1px solid #ced0d4', margin: '6px 0' }} />
           <div style={{ padding: '4px 10px', fontSize: '0.78rem', fontWeight: 700, color: '#65676b' }}>PASTAS DA FEDERAÇÃO</div>
-          {FEDERATION_FOLDERS.map((f) => (
+          {[
+    ...FEDERATION_FOLDERS,
+    { key: "dashboard", name: "Painel & Indicadores", color: "#0f172a" },
+    { key: "relatorios", name: "Relatórios & Exportação", color: "#475569" },
+    { key: "users", name: "Usuários & Permissões", color: "#334155" }
+  ].map((f) => (
             <div key={f.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '8px', background: folderFilter === f.key ? '#e7f3ff' : 'transparent', paddingRight: '6px' }}>
               <button type="button" onClick={() => { setTab('feed'); setFolderFilter(folderFilter === f.key ? null : f.key); }} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', border: 'none', background: 'transparent', cursor: 'pointer', flex: 1, textAlign: 'left' }}>
                 <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: f.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><FolderOpen size={15} /></div>
@@ -166,11 +173,11 @@ export function FaceFederacao({ user, onNavigateFolder }: { user: RecordModel; o
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <input ref={fileRef} type="file" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} style={{ display: 'none' }} />
                 <button type="button" onClick={() => fileRef.current?.click()} style={{ background: 'transparent', border: 'none', padding: '6px 10px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.84rem', fontWeight: 600, color: '#65676b', display: 'flex', alignItems: 'center', gap: '6px' }}><ImageIcon size={18} color="#45bd62" /> Foto/Arquivo</button>
-                <select value={targetFolder} onChange={(e) => setTargetFolder(e.target.value)} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #ced0d4', background: '#f0f2f5', fontSize: '0.82rem', fontWeight: 600 }}>
+                <select value={targetFolder} onChange={(e) => { const v = e.target.value; setTargetFolder(v); if (v === "assets") { const f = FEDERATION_FOLDERS.find(x => x.key === v); if (f) setLaunchModal({ key: f.key, name: f.name }); } }} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #ced0d4', background: '#f0f2f5', fontSize: '0.82rem', fontWeight: 600 }}>
                   {FEDERATION_FOLDERS.map((f) => <option key={f.key} value={f.key}>📁 {f.name}</option>)}
                 </select>
               </div>
-              <button type="submit" disabled={submitting} style={{ background: '#1877f2', color: '#fff', border: 'none', padding: '7px 18px', borderRadius: '8px', cursor: 'pointer', fontWeight: 700, fontSize: '0.86rem', display: 'flex', alignItems: 'center', gap: '6px' }}><Send size={15} /> {submitting ? 'Postando...' : 'Publicar'}</button>
+              <button type="button" onClick={() => { const f = FEDERATION_FOLDERS.find(x => x.key === targetFolder) || FEDERATION_FOLDERS; setLaunchModal({ key: f.key, name: f.name }); }} style={{ background: "#0f172a", color: "#fff", border: "none", padding: "7px 14px", borderRadius: "8px", cursor: "pointer", fontWeight: 700, fontSize: "0.82rem" }}>+ Formulário Estruturado</button><button type="submit" disabled={submitting} style={{ background: '#1877f2', color: '#fff', border: 'none', padding: '7px 18px', borderRadius: '8px', cursor: 'pointer', fontWeight: 700, fontSize: '0.86rem', display: 'flex', alignItems: 'center', gap: '6px' }}><Send size={15} /> {submitting ? 'Postando...' : 'Publicar'}</button>
             </div>
           </form>
 
@@ -239,6 +246,7 @@ export function FaceFederacao({ user, onNavigateFolder }: { user: RecordModel; o
           </div>
         </aside>
       </div>
+    {launchModal && <FolderLaunchModal folderKey={launchModal.key} folderName={launchModal.name} user={user} onClose={() => setLaunchModal(null)} onSuccess={() => void loadPosts()} />}
     </div>
   );
 }
