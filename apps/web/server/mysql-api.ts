@@ -1,0 +1,319 @@
+import express from 'express';
+import mysql from 'mysql2/promise';
+import crypto from 'node:crypto';
+
+const router = express.Router();
+const pool = mysql.createPool({
+  host: process.env.MYSQL_HOST || 'srv725.hstgr.io',
+  port: Number(process.env.MYSQL_PORT || 3306),
+  user: process.env.MYSQL_USER || 'u178541647_ffms_sistema',
+  password: process.env.MYSQL_PASSWORD || 'Ads742080',
+  database: process.env.MYSQL_DATABASE || 'u178541647_cd_ffms',
+  waitForConnections: true,
+  connectionLimit: 10,
+});
+
+let readyPromise: Promise<void> | null = null;
+async function ensureSchema() {
+  if (!readyPromise) {
+    readyPromise = (async () => {
+      await pool.query(`CREATE TABLE IF NOT EXISTS ffms_records (id VARCHAR(32) PRIMARY KEY, collection_name VARCHAR(80) NOT NULL, data LONGTEXT NOT NULL, created DATETIME(3) NOT NULL, updated DATETIME(3) NOT NULL, INDEX idx_col (collection_name)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+      await pool.query(`CREATE TABLE IF NOT EXISTS ffms_files (id VARCHAR(64) PRIMARY KEY, collection_name VARCHAR(80) NOT NULL, record_id VARCHAR(32) NOT NULL, filename VARCHAR(255) NOT NULL, mime_type VARCHAR(120) NOT NULL, content LONGBLOB NOT NULL, created DATETIME(3) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+      const [rows] = await pool.query<any[]>(`SELECT id FROM ffms_records WHERE collection_name = 'users' LIMIT 1`);
+      if (rows.length === 0) {
+        const now = new Date().toISOString().replace('T', ' ').replace('Z', '');
+        const adminUser = { id: 'admin0000000001', collectionId: 'users', collectionName: 'users', email: process.env.PB_SUPERUSER_EMAIL || 'admin@federacao.com', username: 'admin', name: 'Administrador FFMS', role: 'TI', active: true, password: process.env.PB_SUPERUSER_PASSWORD || 'Ffms@2026Admin!', created: new Date().toISOString(), updated: new Date().toISOString() };
+        await pool.query(`INSERT INTO ffms_records (id, collection_name, data, created, updated) VALUES (?, 'users', ?, ?, ?)`, [adminUser.id, JSON.stringify(adminUser), now, now]);
+      }
+    })();
+  }
+  return readyPromise;
+}
+
+function makeToken(user: any) {
+  const h = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const p = Buffer.from(JSON.stringify({ id: user.id, collectionId: user.collectionName || 'users', type: 'auth', exp: Math.floor(Date.now() / 1000) + 2592000 })).toString('base64url');
+  const s = crypto.createHmac('sha256', 'ffms-mysql-secret').update(`${h}.${p}`).digest('base64url');
+  return `${h}.${p}.${s}`;
+}
+
+async function readBody(req: express.Request): Promise<{ body: Record<string, any>; files: any[] }> {
+  const chunks: Buffer[] = [];
+  for await (const c of req) chunks.push(Buffer.from(c));
+  const raw = Buffer.concat(chunks);
+  const ct = String(req.headers['content-type'] || '');
+  if (ct.includes('multipart/form-data')) {
+    const m = ct.match(/boundary=([^;]+)/);
+    if (m) {
+      const boundary = m.trim().replace(/^"|"$/g, '');
+      const fields: Record<string, any> = {};
+      const files: any[] = [];
+      const sep = Buffer.from(`--${boundary}`);
+      let start = raw.indexOf(sep);
+      while (start !== -1) {
+        const next = raw.indexOf(sep, start + sep.length);
+        if (next === -1) break;
+        const part = raw.subarray(start + sep.length + 2, next - 2);
+        const hEnd = part.indexOf(Buffer.from('\r\n\r\n'));
+        if (hEnd !== -1) {
+          const hStr = part.subarray(0, hEnd).toString('utf8');
+          const body = part.subarray(hEnd + 4);
+          const nm = hStr.match(/name="([^"]+)"/);
+          const fm = hStr.match(/filename="([^"]*)"/);
+          const tm = hStr.match(/Content-Type:\s*([^\r\n]+)/i);
+          if (nm) {
+            if (fm && fm) files.push({ field: nm, filename: `${Date.now()}_${fm.replace(/[^a-zA-Z0-9._-]/g, '_')}`, mimeType: tm ? tm.trim() : 'application/octet-stream', data: body });
+            else {
+              const vs = body.toString('utf8');
+              const val = vs === 'true' ? true : vs === 'false' ? false : vs;
+              fields[nm] = nm in fields ? (Array.isArray(fields[nm]) ? [...fields[nm], val] : [fields[nm], val]) : val;
+            }
+          }
+        }
+        start = next;
+      }
+      return { body: fields, files };
+    }
+  }
+  if (raw.length > 0) { try { return { body: JSON.parse(raw.toString('utf8')), files: [] }; } catch {} }
+  return { body: {}, files: [] };
+}
+
+function matchesFilter(rec: any, filter?: string): boolean {
+  if (!filter || !filter.trim()) return true;
+  for (const part of filter.split(/\s+&&\s+/)) {
+    const m = part.replace(/^\(|\)$/g, '').trim().match(/^([a-zA-Z0-9_.]+)\s*(=|!=|~|>=|<=|>|<)\s*['"]?(.*?)['"]?$/);
+    if (!m) continue;
+    const [, f, op, expRaw] = m;
+    const act = rec[f];
+    const exp = expRaw === 'true' ? true : expRaw === 'false' ? false : expRaw;
+    if (op === '=' && String(act ?? '') !== String(exp)) return false;
+    if (op === '!=' && String(act ?? '') === String(exp)) return false;
+    if (op === '~' && !String(act ?? '').toLowerCase().includes(String(exp).toLowerCase())) return false;
+  }
+  return true;
+}
+
+router.get('/api/health', async (_req, res) => { await ensureSchema(); res.json({ code: 200, message: 'API is healthy.' }); });
+
+router.post('/api/collections/:col/auth-with-password', async (req, res) => {
+  await ensureSchema();
+  const { body } = await readBody(req);
+  const iden = String(body.identity || '').trim().toLowerCase();
+  const pass = String(body.password || '');
+  if (req.params.col === '_superusers') {
+    const suEmail = (process.env.PB_SUPERUSER_EMAIL || 'admin@federacao.com').toLowerCase();
+    const suPass = process.env.PB_SUPERUSER_PASSWORD || 'Ffms@2026Admin!';
+    if (iden === suEmail && pass === suPass) {
+      const rec = { id: 'superuser000001', collectionId: '_superusers', collectionName: '_superusers', email: suEmail };
+      return res.json({ token: makeToken(rec), record: rec });
+    }
+    return res.status(400).json({ status: 400, message: 'Credenciais inválidas.', data: {} });
+  }
+  const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ?`, [req.params.col]);
+  for (const r of rows) {
+    const u = JSON.parse(r.data);
+    if ((String(u.email || '').toLowerCase() === iden || String(u.username || '').toLowerCase() === iden) && u.password === pass) {
+      const safe = { ...u }; delete safe.password;
+      return res.json({ token: makeToken(safe), record: safe });
+    }
+  }
+  return res.status(400).json({ status: 400, message: 'E-mail ou senha inválidos.', data: {} });
+});
+
+router.post('/api/collections/:col/auth-refresh', async (req, res) => {
+  await ensureSchema();
+  const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!auth) return res.status(401).json({ status: 401 });
+  try {
+    const p = JSON.parse(Buffer.from(auth.split('.'), 'base64url').toString('utf8'));
+    const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE id = ?`, [p.id]);
+    if (!rows.length) return res.status(401).json({ status: 401 });
+    const safe = JSON.parse(rows.data); delete safe.password;
+    return res.json({ token: makeToken(safe), record: safe });
+  } catch { return res.status(401).json({ status: 401 }); }
+});
+
+router.get('/api/collections/:col/records', async (req, res) => {
+  await ensureSchema();
+  const page = Math.max(1, Number(req.query.page || 1));
+  const perPage = Math.max(1, Number(req.query.perPage || 50));
+  const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ?`, [req.params.col]);
+  let items = rows.map(r => { const d = JSON.parse(r.data); delete d.password; return d; }).filter(rec => matchesFilter(rec, String(req.query.filter || '')));
+  const sort = String(req.query.sort || '-created');
+  const desc = sort.startsWith('-');
+  const sf = sort.replace(/^[+-]/, '') || 'created';
+  items.sort((a, b) => desc ? String(b[sf] ?? '').localeCompare(String(a[sf] ?? '')) : String(a[sf] ?? '').localeCompare(String(b[sf] ?? '')));
+  res.json({ page, perPage, totalItems: items.length, totalPages: Math.max(1, Math.ceil(items.length / perPage)), items: items.slice((page - 1) * perPage, page * perPage) });
+});
+
+router.get('/api/collections/:col/records/:id', async (req, res) => {
+  await ensureSchema();
+  const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
+  if (!rows.length) return res.status(404).json({ status: 404 });
+  const d = JSON.parse(rows.data); delete d.password;
+  res.json(d);
+});
+
+router.post('/api/collections/:col/records', async (req, res) => {
+  await ensureSchema();
+  const { body, files } = await readBody(req);
+  const id = crypto.randomBytes(8).toString('hex').slice(0, 15);
+  const nowIso = new Date().toISOString();
+  const nowSql = nowIso.replace('T', ' ').replace('Z', '');
+  for (const f of files) {
+    await pool.query(`INSERT INTO ffms_files (id, collection_name, record_id, filename, mime_type, content, created) VALUES (?, ?, ?, ?, ?, ?, ?)`, [crypto.randomUUID(), req.params.col, id, f.filename, f.mimeType, f.data, nowSql]);
+    body[f.field] = f.field in body ? (Array.isArray(body[f.field]) ? [...body[f.field], f.filename] : [body[f.field], f.filename]) : f.filename;
+  }
+  const rec = { ...body, id, collectionId: req.params.col, collectionName: req.params.col, created: nowIso, updated: nowIso };
+  await pool.query(`INSERT INTO ffms_records (id, collection_name, data, created, updated) VALUES (?, ?, ?, ?, ?)`, [id, req.params.col, JSON.stringify(rec), nowSql, nowSql]);
+  const safe = { ...rec }; delete safe.password;
+  res.json(safe);
+});
+
+router.patch('/api/collections/:col/records/:id', async (req, res) => {
+  await ensureSchema();
+  const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
+  if (!rows.length) return res.status(404).json({ status: 404 });
+  const existing = JSON.parse(rows.data);
+  const { body, files } = await readBody(req);
+  const nowIso = new Date().toISOString();
+  const nowSql = nowIso.replace('T', ' ').replace('Z', '');
+  for (const f of files) {
+    await pool.query(`INSERT INTO ffms_files (id, collection_name, record_id, filename, mime_type, content, created) VALUES (?, ?, ?, ?, ?, ?, ?)`, [crypto.randomUUID(), req.params.col, req.params.id, f.filename, f.mimeType, f.data, nowSql]);
+    body[f.field] = f.filename;
+  }
+  const updated = { ...existing, ...body, id: req.params.id, updated: nowIso };
+  if (!body.password && existing.password) updated.password = existing.password;
+  await pool.query(`UPDATE ffms_records SET data = ?, updated = ? WHERE id = ?`, [JSON.stringify(updated), nowSql, req.params.id]);
+  const safe = { ...updated }; delete safe.password;
+  res.json(safe);
+});
+
+router.delete('/api/collections/:col/records/:id', async (req, res) => {
+  await ensureSchema();
+  await pool.query(`DELETE FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
+  res.status(204).end();
+});
+
+router.get('/api/files/:col/:id/:filename', async (req, res) => {
+  await ensureSchema();
+  const [rows] = await pool.query<any[]>(`SELECT mime_type, content FROM ffms_files WHERE collection_name = ? AND record_id = ? AND filename = ? LIMIT 1`, [req.params.col, req.params.id, req.params.filename]);
+  if (!rows.length) return res.status(404).end();
+  res.setHeader('Content-Type', rows.mime_type);
+  res.send(rows.content);
+});
+
+export default router;
+
+router.get('/api/health', async (_req, res) => { await ensureSchema(); res.json({ code: 200, message: 'API is healthy.' }); });
+
+router.post('/api/collections/:col/auth-with-password', async (req, res) => {
+  await ensureSchema();
+  const { body } = await readBody(req);
+  const iden = String(body.identity || '').trim().toLowerCase();
+  const pass = String(body.password || '');
+  if (req.params.col === '_superusers') {
+    const suEmail = (process.env.PB_SUPERUSER_EMAIL || 'admin@federacao.com').toLowerCase();
+    const suPass = process.env.PB_SUPERUSER_PASSWORD || 'Ffms@2026Admin!';
+    if (iden === suEmail && pass === suPass) {
+      const rec = { id: 'superuser000001', collectionId: '_superusers', collectionName: '_superusers', email: suEmail };
+      return res.json({ token: makeToken(rec), record: rec });
+    }
+    return res.status(400).json({ status: 400, message: 'Credenciais inválidas.', data: {} });
+  }
+  const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ?`, [req.params.col]);
+  for (const r of rows) {
+    const u = JSON.parse(r.data);
+    if ((String(u.email || '').toLowerCase() === iden || String(u.username || '').toLowerCase() === iden) && u.password === pass) {
+      const safe = { ...u }; delete safe.password;
+      return res.json({ token: makeToken(safe), record: safe });
+    }
+  }
+  return res.status(400).json({ status: 400, message: 'E-mail ou senha inválidos.', data: {} });
+});
+
+router.post('/api/collections/:col/auth-refresh', async (req, res) => {
+  await ensureSchema();
+  const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!auth) return res.status(401).json({ status: 401 });
+  try {
+    const p = JSON.parse(Buffer.from(auth.split('.'), 'base64url').toString('utf8'));
+    const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE id = ?`, [p.id]);
+    if (!rows.length) return res.status(401).json({ status: 401 });
+    const safe = JSON.parse(rows.data); delete safe.password;
+    return res.json({ token: makeToken(safe), record: safe });
+  } catch { return res.status(401).json({ status: 401 }); }
+});
+
+router.get('/api/collections/:col/records', async (req, res) => {
+  await ensureSchema();
+  const page = Math.max(1, Number(req.query.page || 1));
+  const perPage = Math.max(1, Number(req.query.perPage || 50));
+  const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ?`, [req.params.col]);
+  let items = rows.map(r => { const d = JSON.parse(r.data); delete d.password; return d; }).filter(rec => matchesFilter(rec, String(req.query.filter || '')));
+  const sort = String(req.query.sort || '-created');
+  const desc = sort.startsWith('-');
+  const sf = sort.replace(/^[+-]/, '') || 'created';
+  items.sort((a, b) => desc ? String(b[sf] ?? '').localeCompare(String(a[sf] ?? '')) : String(a[sf] ?? '').localeCompare(String(b[sf] ?? '')));
+  res.json({ page, perPage, totalItems: items.length, totalPages: Math.max(1, Math.ceil(items.length / perPage)), items: items.slice((page - 1) * perPage, page * perPage) });
+});
+
+router.get('/api/collections/:col/records/:id', async (req, res) => {
+  await ensureSchema();
+  const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
+  if (!rows.length) return res.status(404).json({ status: 404 });
+  const d = JSON.parse(rows.data); delete d.password;
+  res.json(d);
+});
+
+router.post('/api/collections/:col/records', async (req, res) => {
+  await ensureSchema();
+  const { body, files } = await readBody(req);
+  const id = crypto.randomBytes(8).toString('hex').slice(0, 15);
+  const nowIso = new Date().toISOString();
+  const nowSql = nowIso.replace('T', ' ').replace('Z', '');
+  for (const f of files) {
+    await pool.query(`INSERT INTO ffms_files (id, collection_name, record_id, filename, mime_type, content, created) VALUES (?, ?, ?, ?, ?, ?, ?)`, [crypto.randomUUID(), req.params.col, id, f.filename, f.mimeType, f.data, nowSql]);
+    body[f.field] = f.field in body ? (Array.isArray(body[f.field]) ? [...body[f.field], f.filename] : [body[f.field], f.filename]) : f.filename;
+  }
+  const rec = { ...body, id, collectionId: req.params.col, collectionName: req.params.col, created: nowIso, updated: nowIso };
+  await pool.query(`INSERT INTO ffms_records (id, collection_name, data, created, updated) VALUES (?, ?, ?, ?, ?)`, [id, req.params.col, JSON.stringify(rec), nowSql, nowSql]);
+  const safe = { ...rec }; delete safe.password;
+  res.json(safe);
+});
+
+router.patch('/api/collections/:col/records/:id', async (req, res) => {
+  await ensureSchema();
+  const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
+  if (!rows.length) return res.status(404).json({ status: 404 });
+  const existing = JSON.parse(rows.data);
+  const { body, files } = await readBody(req);
+  const nowIso = new Date().toISOString();
+  const nowSql = nowIso.replace('T', ' ').replace('Z', '');
+  for (const f of files) {
+    await pool.query(`INSERT INTO ffms_files (id, collection_name, record_id, filename, mime_type, content, created) VALUES (?, ?, ?, ?, ?, ?, ?)`, [crypto.randomUUID(), req.params.col, req.params.id, f.filename, f.mimeType, f.data, nowSql]);
+    body[f.field] = f.filename;
+  }
+  const updated = { ...existing, ...body, id: req.params.id, updated: nowIso };
+  if (!body.password && existing.password) updated.password = existing.password;
+  await pool.query(`UPDATE ffms_records SET data = ?, updated = ? WHERE id = ?`, [JSON.stringify(updated), nowSql, req.params.id]);
+  const safe = { ...updated }; delete safe.password;
+  res.json(safe);
+});
+
+router.delete('/api/collections/:col/records/:id', async (req, res) => {
+  await ensureSchema();
+  await pool.query(`DELETE FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
+  res.status(204).end();
+});
+
+router.get('/api/files/:col/:id/:filename', async (req, res) => {
+  await ensureSchema();
+  const [rows] = await pool.query<any[]>(`SELECT mime_type, content FROM ffms_files WHERE collection_name = ? AND record_id = ? AND filename = ? LIMIT 1`, [req.params.col, req.params.id, req.params.filename]);
+  if (!rows.length) return res.status(404).end();
+  res.setHeader('Content-Type', rows.mime_type);
+  res.send(rows.content);
+});
+
+export default router;

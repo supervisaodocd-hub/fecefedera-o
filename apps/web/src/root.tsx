@@ -63,7 +63,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 				<Meta />
 				<Links />
 				<HorizonsPreviewScripts />
-			        <link rel="icon" type="image/svg+xml" href="/logo-ffms.svg" />
+			        
+              <link rel="icon" type="image/png" href="https://futebolms.com.br/sites/default/files/paginabasica/Logo%20FFMS.png" />
+        <link rel="shortcut icon" href="https://futebolms.com.br/sites/default/files/paginabasica/Logo%20FFMS.png" />
       </head>
 			<body>
 				<div id="root">{children}</div>

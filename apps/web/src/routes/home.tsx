@@ -114,12 +114,7 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
                         <header className="cbf-topbar">
                                 <div className="cbf-topbar-inner">
                                         <div className="cbf-brand">
-                                                <svg width="46" height="46" viewBox="0 0 200 200" xmlns="http://w3.org" style={{ flexShrink: 0, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.3))" }}>
-                                                        <path d="M12 10 H188 C193 10 196 14 196 19 V56 C196 61 193 65 188 65 L106 192 C103 196 97 196 94 192 L12 65 C7 65 4 61 4 56 V19 C4 14 7 10 12 10 Z" fill="#1B3668" stroke="#FFFFFF" strokeWidth="4"/>
-                                                        <text x="100" y="53" textAnchor="middle" fill="#FFD200" fontFamily="Arial Black, Impact, sans-serif" fontWeight="900" fontSize="48" letterSpacing="3">FFMS</text>
-                                                        <polygon points="24,68 176,68 100,180" fill="#006837" stroke="#FFFFFF" strokeWidth="5"/>
-                                                        <polygon points="100,82 110,111 140,111 116,129 125,157 100,140 75,157 84,129 60,111 90,111" fill="#FFD200"/>
-                                                </svg>
+                                                <img src="https://futebolms.com.br/sites/default/files/paginabasica/Logo%20FFMS.png" alt="Logo FFMS" onError={(e) => { e.currentTarget.src = "/logo-ffms.svg"; }} style={{ width: "48px", height: "48px", objectFit: "contain", flexShrink: 0 }} />
                                                 <div>
                                                         <div style={{ fontSize: "0.72rem", fontWeight: 800, color: "#ffdf00", letterSpacing: "0.08em", textTransform: "uppercase" }}>
                                                                 Centro de Desenvolvimento do Futebol de Mato Grosso do Sul
