@@ -35,16 +35,7 @@ async function fetchInertiaProps(url: string) {
 export async function loader({}: Route.LoaderArgs) {
 	const initialDate = new Date().toISOString();
 
-	const fetchFfmsInitial = async () => {
-                try {
-                        const props = await fetchInertiaProps("https://futebolms.com.br");
-                        const raw = props.campeonatos || props.competicoes || Object.values(props).find((v) => Array.isArray(v)) || [];
-                        const lista = Array.isArray(raw) ? raw : [];
-                        return lista.filter((c: any) => /sub[-\s]?(20|19|18|17|16|15|14|13|12|11|10|9)|base|juvenil|infantil|juniores/i.test(String(c.campeonato_nome || c.nome || "")));
-                } catch {
-                        return [];
-                }
-        };
+	const fetchFfmsInitial = async () => [];
 
 	try {
 		const [apptsRes, spacesRes, ffmsCompeticoes] = await Promise.all([

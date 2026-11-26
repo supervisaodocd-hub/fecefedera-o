@@ -1,3 +1,4 @@
+import mysqlApiRouter from "./server/mysql-api.js";
 /**
  * Process entry for `apps/web`, in development and in production.
  *
@@ -47,15 +48,7 @@ const httpServer = createServer(app);
 
 app.disable('x-powered-by');
 
-app.use("/hcgi/platform", async (req, res) => {
-  try {
-    const target = "http://127.0.0.1:8090" + req.url;
-    const headers = { ...req.headers, host: "127.0.0.1:8090" };
-    delete headers["content-length"];
-    const chunks = [];
-    for await (const c of req) chunks.push(c);
-    const body = chunks.length ? Buffer.concat(chunks) : undefined;
-    const r = await fetch(target, { method: req.method, headers, body });
+app.use("/hcgi/platform", mysqlApiRouter);
     res.status(r.status);
     r.headers.forEach((v, k) => { if (!["content-encoding","transfer-encoding"].includes(k.toLowerCase())) res.setHeader(k, v); });
     res.send(Buffer.from(await r.arrayBuffer()));
