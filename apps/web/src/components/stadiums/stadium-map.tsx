@@ -35,7 +35,7 @@ export function StadiumMap({ geojson, stadiums, token, selectedMunicipio, onSele
         minZoom: 5,
         maxZoom: 16,
       });
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
         attribution: '© OpenStreetMap',
       }).addTo(map);
       mapRef.current = map;

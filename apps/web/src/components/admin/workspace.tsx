@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import type { RecordModel } from 'pocketbase';
-import { LayoutDashboard, CalendarDays, Package, UsersRound, ShieldCheck, Wrench, FileText, Settings2, Layers3, LogOut, Globe2, Menu, X, ChevronRight, CircleHelp, FileBarChart2, Clapperboard, Wallet, MapPin, Radio } from 'lucide-react';
+import { ArrowLeft, FolderOpen, LogOut, Home } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { modules, type Module } from '@/data/modules';
+import { modules } from '@/data/modules';
 import { pb, permitted } from '@/lib/platform';
 import { Dashboard } from '@/components/admin/dashboard';
 import { ModulePanel } from '@/components/admin/module-panel';
 import { Calendar } from '@/components/home/calendar';
-import { RecordForm } from '@/components/admin/record-form';
 import { AppointmentForm } from '@/components/admin/appointment-form';
 import { ReportBuilder } from '@/components/reports/report-builder';
 import { AssetsExplorer } from '@/components/assets/assets-explorer';
@@ -19,8 +18,101 @@ import { CdPanel } from '@/components/cd/cd-panel';
 import { StadiumsModule } from '@/components/stadiums/stadiums-module';
 import { AvancoPanel } from '@/components/avanco/avanco-panel';
 import { FaceFederacao } from '@/components/admin/face-federacao';
-const financeKeys=['financeiro','clubes','anuidades','contas_pagar','contas_receber','comprovantes','transferencias','contratos','rescisoes','taxas','cobrancas','importacao','personalizacao'];
-export function Workspace({initialDate}:{initialDate:string}){const {user,isLoading,isAuthed,logout}=useAuth();const navigate=useNavigate();const [active,setActive]=useState('face_federacao');const [open,setOpen]=useState(false);const [newEvent,setNewEvent]=useState(false);const [custom,setCustom]=useState<RecordModel[]>([]);useEffect(()=>{if(!isLoading&&!isAuthed)void navigate('/login');},[isLoading,isAuthed,navigate]);useEffect(()=>{if(user)void pb.collection('module_definitions').getFullList({filter:'active = true'}).then(setCustom).catch(()=>{});},[user,active]);if(isLoading||!user)return <div className="empty-state">Carregando ambiente seguro…</div>;
-if(active==="face_federacao") return <FaceFederacao user={user} onNavigateFolder={go}/>;
-const allowed=modules.filter(m=>m.collection==='users'||m.key==='construtor'?user.role==='TI':permitted(user,m.key));const selected=allowed.find(m=>m.collection===active);const dynamic=custom.find(m=>m.id===active);const dynamicModule:Module|undefined=dynamic?{key:dynamic.key,name:dynamic.name,description:dynamic.description,collection:'module_records',scope:dynamic.id,fields:Array.isArray(dynamic.fields_config)?dynamic.fields_config:[]}:undefined;
-const icons=[CalendarDays,Package,UsersRound,UsersRound,ShieldCheck,Wrench,FileText,CalendarDays,LayoutDashboard,FileBarChart2,Settings2,ShieldCheck,Layers3];function go(key:string){setActive(modules.find(m=>m.key===key)?.collection||key);setOpen(false);}return <div className="workspace"><aside className={`admin-sidebar ${open?'open':''}`}><Link to="/" className="brand"><span className="brand-symbol"><Layers3 size={24}/></span><span>Plataforma Modular<span>DE GESTÃO</span></span></Link><button className="mobile-close" onClick={()=>setOpen(false)} aria-label="Fechar menu"><X/></button><span className="sidebar-label">FACEFEDERAÇÃO</span><button className={active==='face_federacao'?'active':null} onClick={()=>go('face_federacao')}><Globe2 size={18}/>Feed & Histórico</button><span className="sidebar-label">PASTAS & GESTÃO</span>{permitted(user,'painel')&&<button className={active==='dashboard'?'active':''} onClick={()=>go('dashboard')}><LayoutDashboard size={18}/>Painel inicial</button>}{permitted(user,'relatorios')&&<button className={active==='relatorios'?'active':''} onClick={()=>go('relatorios')}><FileBarChart2 size={18}/>Relatórios</button>}{user.role==='TI' && <button className={active==='320'?'active':''} onClick={()=>go('320')}><Clapperboard size={18}/>Personalização da Página Inicial</button>}{permitted(user,'financeiro')&&<><span className="sidebar-label">FINANCEIRO</span><button className={active==='financeiro'?'active':''} onClick={()=>go('financeiro')}><Wallet size={18}/>Financeiro</button></>}{(permitted(user,'clubes')||permitted(user,'parcelamentos'))&&<button className={active==='clubes_finance'?'active':''} onClick={()=>go('clubes_finance')}><ShieldCheck size={18}/>Clubes e Parcelamentos</button>}{permitted(user,'cd')&&<><span className="sidebar-label">CD</span><button className={active==='cd'?'active':''} onClick={()=>go('cd')}><Layers3 size={18}/>Centro de Desenvolvimento</button></>}{permitted(user,'estadios')&&<><span className="sidebar-label">ESTÁDIOS</span><button className={active==='estadios'?'active':''} onClick={()=>go('estadios')}><MapPin size={18}/>Estádios</button></>}{permitted(user,'avanco')&&<><span className="sidebar-label">AVANÇO</span><button className={active==='avanco'?'active':''} onClick={()=>go('avanco')}><Radio size={18}/>AVANÇO</button></>}<span className="sidebar-label">MÓDULOS</span>{allowed.filter(m=>m.collection&&!financeKeys.includes(m.key)).map(m=>{const Icon=icons[modules.indexOf(m)]||Layers3;return <button key={m.collection} className={active===m.collection?'active':''} onClick={()=>go(m.collection)}><Icon size={18}/>{m.name}</button>;})}{custom.filter(m=>user.role==='TI'||m.profiles?.includes(user.role)).map(m=><button key={m.id} className={active===m.id?'active':''} onClick={()=>go(m.id)}><Layers3 size={18}/>{m.name}</button>)}<div className="sidebar-bottom"><Link to="/"><Globe2 size={17}/> Calendário público <ChevronRight size={14}/></Link><div className="sidebar-user"><span>{String(user.name||user.email).slice(0,2).toUpperCase()}</span><div><strong>{user.name||user.email}</strong><small>{user.role||'Sem perfil atribuído'}</small></div><button aria-label="Sair do sistema" onClick={()=>{logout();void navigate('/');}}><LogOut size={17}/></button></div></div></aside><div className="admin-body"><header className="admin-topbar"><div><button onClick={()=>go("face_federacao")} style={{background:"#1877f2",color:"#fff",border:"none",padding:"6px 12px",borderRadius:"8px",fontWeight:700,cursor:"pointer",marginRight:"10px"}}>← FaceFederação</button><button className="mobile-menu" onClick={()=>setOpen(true)} aria-label="Abrir menu"><Menu/></button><span>Gestão institucional</span><ChevronRight size={14}/><strong>{active==='relatorios'?'Relatórios':active==='320'?'320':active==='cd'?'CD':active==='estadios'?'Estádios':active==='avanco'?'AVANÇO':active==='clubes_finance'?'Clubes e Parcelamentos':selected?.name||dynamic?.name||'Painel inicial'}</strong></div><span><ShieldCheck size={15}/> Sessão protegida <CircleHelp size={18}/></span></header><main className="admin-content">{active==='relatorios'?<ReportBuilder/>:active==='320'?<CalendarMediaPanel/>:active==='cd'?<CdPanel/>:active==='estadios'?<StadiumsModule/>:active==='avanco'?<AvancoPanel/>:active==='financeiro'?<FinancePanel/>:active==='clubes_finance'?<ClubsFinancePanel/>:active==='face_federacao'?<FaceFederacao user={user} onNavigateFolder={go}/>:active==='dashboard'?<Dashboard onNavigate={go}/>:selected?<>{selected.collection==='appointments'&&<div className="admin-calendar-wrap"><div className="admin-section-heading"><div><h1>Agendamentos</h1><p>Agenda integrada e disponibilidade dos espaços.</p></div>{permitted(user,'agendamentos','cadastrar')&&<button className="primary-button" onClick={()=>setNewEvent(true)}>+ Novo agendamento</button>}</div><Calendar initialDate={initialDate} administrative/></div>}{selected.collection==='assets'?<AssetsExplorer/>:<ModulePanel key={selected.collection} module={selected}/>}</>:dynamicModule?<ModulePanel key={active} module={dynamicModule}/>:<div className="empty-state"><ShieldCheck size={34}/><h2>Acesso não autorizado</h2><p>Solicite as permissões necessárias ao TI.</p></div>}{newEvent&&<AppointmentForm onClose={()=>setNewEvent(false)} onSaved={()=>setNewEvent(false)}/>}</main><footer className="admin-footer">Plataforma Modular de Gestão · Base integrada para uma gestão segura.</footer></div></div>;}
+import { getAllowedFolders, ALL_FOLDERS } from '@/lib/federation-folders';
+
+export function Workspace({ initialDate }: { initialDate: string }) {
+  const { user, isLoading, isAuthed, logout } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const active = searchParams.get('pasta') || 'face_federacao';
+  const [newEvent, setNewEvent] = useState(false);
+  const [custom, setCustom] = useState<RecordModel[]>([]);
+
+  useEffect(() => {
+    if (!isLoading && !isAuthed) void navigate('/login');
+  }, [isLoading, isAuthed, navigate]);
+
+  useEffect(() => {
+    if (user) {
+      void pb.collection('module_definitions').getFullList({ filter: 'active = true' }).then(setCustom).catch(() => {});
+    }
+  }, [user]);
+
+  if (isLoading || !user) return <div className="empty-state">Carregando ambiente seguro…</div>;
+
+  function go(key: string) {
+    const mapped = modules.find((m) => m.key === key)?.collection || key;
+    if (mapped === 'face_federacao') setSearchParams({});
+    else setSearchParams({ pasta: mapped });
+  }
+
+  if (active === 'face_federacao') return <FaceFederacao user={user} onNavigateFolder={go} />;
+
+  const allowed = modules.filter((m) =>
+    m.collection === 'users' || m.key === 'construtor' ? user.role === 'TI' : permitted(user, m.key)
+  );
+  const selected = allowed.find((m) => m.collection === active);
+  const dynamic = custom.find((m) => m.id === active);
+  const dynamicModule = dynamic
+    ? { key: dynamic.key, name: dynamic.name, description: dynamic.description, collection: 'module_records', scope: dynamic.id, fields: Array.isArray(dynamic.fields_config) ? dynamic.fields_config : [] }
+    : undefined;
+
+  const folderTitle = ALL_FOLDERS.find((f) => f.key === active)?.name || selected?.name || dynamic?.name || 'Pasta da Federação';
+  const initials = String(user.name || user.email || 'U').slice(0, 2).toUpperCase();
+
+  return (
+    <div style={{ background: '#f0f2f5', minHeight: '100vh', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      <header style={{ background: '#fff', height: '56px', padding: '0 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.1)', position: 'sticky', top: 0, zIndex: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <button type="button" onClick={() => go('face_federacao')} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+            <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#1877f2', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '1.35rem' }}>f</div>
+            <span style={{ fontWeight: 800, fontSize: '1.15rem', color: '#1877f2' }}>FaceFederação</span>
+          </button>
+          <span style={{ color: '#cbd5e1', fontSize: '1.2rem' }}>/</span>
+          <strong style={{ color: '#050505', fontSize: '0.95rem' }}>{folderTitle}</strong>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <button type="button" onClick={() => go('face_federacao')} style={{ background: '#e7f3ff', color: '#1877f2', border: 'none', padding: '7px 14px', borderRadius: '20px', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <ArrowLeft size={16} /> Voltar ao Feed
+          </button>
+          <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#1877f2', color: '#fff', fontSize: '0.78rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{initials}</div>
+          <button type="button" onClick={() => { logout(); void navigate('/'); }} title="Sair" style={{ background: '#f0f2f5', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#65676b' }}>
+            <LogOut size={15} />
+          </button>
+        </div>
+      </header>
+
+      <div style={{ padding: '18px 20px 18px 276px' }}>
+        <aside style={{ position: 'fixed', top: '72px', left: '16px', width: '244px', bottom: '16px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <button type="button" onClick={() => go('face_federacao')} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 10px', borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left', fontWeight: 600, fontSize: '0.88rem', color: '#050505' }}>
+            <Home size={18} color="#1877f2" /> Feed & Meu Histórico
+          </button>
+          <div style={{ borderTop: '1px solid #ced0d4', margin: '6px 0' }} />
+          <div style={{ padding: '4px 10px', fontSize: '0.75rem', fontWeight: 700, color: '#65676b' }}>PASTAS DO SISTEMA</div>
+          {getAllowedFolders(user, true).map((f) => (
+            <button key={f.key} type="button" onClick={() => go(f.key)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '8px', border: 'none', background: active === f.key ? '#e7f3ff' : 'transparent', cursor: 'pointer', textAlign: 'left' }}>
+              <div style={{ width: '26px', height: '26px', borderRadius: '7px', background: f.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><FolderOpen size={14} /></div>
+              <span style={{ fontSize: '0.83rem', fontWeight: active === f.key ? 700 : 600, color: active === f.key ? '#1877f2' : '#050505' }}>{f.name}</span>
+            </button>
+          ))}
+        </aside>
+
+        <main style={{ background: '#fff', borderRadius: '12px', padding: '20px', boxShadow: '0 1px 2px rgba(0,0,0,0.08)', minHeight: '75vh' }}>
+          {active === 'relatorios' ? <ReportBuilder /> : active === '320' ? <CalendarMediaPanel /> : active === 'cd' ? <CdPanel /> : active === 'estadios' ? <StadiumsModule /> : active === 'avanco' ? <AvancoPanel /> : active === 'financeiro' ? <FinancePanel /> : active === 'clubes_finance' ? <ClubsFinancePanel /> : active === 'dashboard' ? <Dashboard onNavigate={go} /> : selected ? (
+            <>
+              {selected.collection === 'appointments' && (
+                <div className="admin-calendar-wrap">
+                  <div className="admin-section-heading"><div><h1>Agendamentos</h1><p>Agenda integrada.</p></div>{permitted(user, 'agendamentos', 'cadastrar') && <button className="primary-button" onClick={() => setNewEvent(true)}>+ Novo agendamento</button>}</div>
+                  <Calendar initialDate={initialDate} administrative />
+                </div>
+              )}
+              {selected.collection === 'assets' ? <AssetsExplorer /> : <ModulePanel key={selected.collection} module={selected} />}
+            </>
+          ) : dynamicModule ? <ModulePanel key={active} module={dynamicModule} /> : <div className="empty-state">Pasta não encontrada.</div>}
+          {newEvent && <AppointmentForm onClose={() => setNewEvent(false)} onSaved={() => setNewEvent(false)} />}
+        </main>
+      </div>
+    </div>
+  );
+}

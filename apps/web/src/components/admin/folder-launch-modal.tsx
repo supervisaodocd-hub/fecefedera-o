@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
 import type { RecordModel } from 'pocketbase';
 import { X, Plus, Camera, Image as ImageIcon, CheckCircle2, Package, AlertTriangle, Sparkles, MapPin } from 'lucide-react';
-import { pb } from '@/lib/platform';
+import { pb, errorMessage, locationPaths } from '@/lib/platform';
+import { compressImage } from '@/lib/fast-image';
+import { CameraCaptureModal } from '@/components/admin/camera-capture-modal';
 
 interface Props {
   folderKey: string;
@@ -13,17 +15,21 @@ interface Props {
 
 export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSuccess }: Props) {
   const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const [existingAssets, setExistingAssets] = useState<RecordModel[]>([]);
+  const [locations, setLocations] = useState<RecordModel[]>([]);
 
   const [name, setName] = useState('');
   const [number, setNumber] = useState('');
   const [description, setDescription] = useState('');
-  const [location, setLocation] = useState('');
+  const [placeId, setPlaceId] = useState('');
+  const [newLocationName, setNewLocationName] = useState('');
   const [value, setValue] = useState('');
   const [acquired, setAcquired] = useState('');
   const [responsible, setResponsible] = useState(String(user.name || ''));
   const [status, setStatus] = useState('Em uso');
   const [coverPhoto, setCoverPhoto] = useState<File | null>(null);
+  const [cameraTarget, setCameraTarget] = useState<"cover" | "extra" | null>(null);
   const [extraPhotos, setExtraPhotos] = useState<File[]>([]);
 
   const [title, setTitle] = useState('');
@@ -37,9 +43,18 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
 
   useEffect(() => {
     if (folderKey === 'assets') {
-      pb.collection('assets').getFullList({ sort: '-created' }).then(setExistingAssets).catch(() => {});
+      Promise.all([
+        pb.collection('assets').getFullList({ sort: 'name', requestKey: null }),
+        pb.collection('locations').getFullList({ sort: 'name', requestKey: null })
+      ]).then(([a, l]) => {
+        setExistingAssets(a);
+        setLocations(l);
+      }).catch(() => {});
     }
   }, [folderKey]);
+
+  const locPaths = locationPaths(locations);
+  const sortedLocations = [...locations].sort((a, b) => (locPaths[a.id] || a.name).localeCompare(locPaths[b.id] || b.name));
 
   const duplicateAsset = number.trim()
     ? existingAssets.find((a) => String(a.number || '').trim().toLowerCase() === number.trim().toLowerCase())
@@ -57,10 +72,6 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
     matchingAssets.map((a) => Number(a.value)).filter((v) => !isNaN(v) && v > 0)
   )).slice(0, 4);
 
-  const savedLocations = Array.from(new Set(
-    existingAssets.map((a) => String(a.location || '').trim()).filter(Boolean)
-  ));
-
   function handleAddExtraPhotos(newFiles: FileList | null) {
     if (!newFiles) return;
     setExtraPhotos((prev) => [...prev, ...Array.from(newFiles)]);
@@ -72,8 +83,10 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setErrorMsg('');
+
     if (folderKey === 'assets' && duplicateAsset) {
-      alert(`O número de patrimônio "${number.trim()}" já pertence ao item "${duplicateAsset.name}".`);
+      setErrorMsg(`Número bloqueado! "${number.trim()}" já pertence ao item "${duplicateAsset.name}".`);
       return;
     }
 
@@ -81,31 +94,47 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
     try {
       if (folderKey === 'assets') {
         if (!name.trim() || !number.trim()) {
-          alert('Preencha Nome do bem e Número de patrimônio.');
+          setErrorMsg('Preencha Nome do bem e Número de patrimônio.');
           setBusy(false);
           return;
+        }
+
+        let finalPlaceId = placeId;
+        let finalPlaceLabel = placeId ? (locPaths[placeId] || '') : '';
+
+        if (placeId === '__NEW__' && newLocationName.trim()) {
+          const createdLoc = await pb.collection('locations').create({ name: newLocationName.trim() });
+          finalPlaceId = createdLoc.id;
+          finalPlaceLabel = createdLoc.name;
         }
 
         const assetFd = new FormData();
         assetFd.append('name', name.trim());
         assetFd.append('number', number.trim());
         assetFd.append('description', description.trim());
-        assetFd.append('location', location.trim());
+        if (finalPlaceId && finalPlaceId !== '__NEW__') {
+          assetFd.append('place', finalPlaceId);
+        }
+        if (finalPlaceLabel) {
+          assetFd.append('location', finalPlaceLabel);
+        }
         if (value) assetFd.append('value', String(Number(value)));
         if (acquired) assetFd.append('acquired', acquired);
         assetFd.append('responsible', responsible.trim());
         assetFd.append('status', status);
-        if (coverPhoto) assetFd.append('photos', coverPhoto);
-        extraPhotos.forEach((f) => assetFd.append('photos', f));
+        const fastCover = coverPhoto && coverPhoto.size > 0 ? await compressImage(coverPhoto) : null;
+        const fastExtras = await Promise.all(extraPhotos.filter((f) => f.size > 0).map((f) => compressImage(f)));
+        if (fastCover) assetFd.append('photos', fastCover);
+        fastExtras.forEach((f) => assetFd.append('photos', f));
+
         await pb.collection('assets').create(assetFd);
 
         const feedFd = new FormData();
         const valorFmt = value ? `R$ ${Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : 'Não informado';
         const dataFmt = acquired ? new Date(acquired + 'T12:00:00').toLocaleDateString('pt-BR') : 'Não informada';
         const resumo = [
-          `📦 NOVO LANÇAMENTO DE PATRIMÔNIO`,
-          `• Bem: ${name.trim()} (Patrimônio nº ${number.trim()})`,
-          `• Local: ${location.trim() || 'Não informado'} | Situação: ${status}`,
+          `📦 PATRIMÔNIO: ${name.trim()} (Nº ${number.trim()})`,
+          `• Local: ${finalPlaceLabel || 'Sem localização'} | Situação: ${status}`,
           `• Valor: ${valorFmt} | Aquisição: ${dataFmt}`,
           `• Responsável: ${responsible.trim() || 'Não definido'}`,
           description.trim() ? `• Descrição: ${description.trim()}` : ''
@@ -119,9 +148,10 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
         feedFd.append('author_role', String(user.role || 'Membro'));
         feedFd.append('likes', JSON.stringify([]));
         feedFd.append('comments', JSON.stringify([]));
-        if (coverPhoto) feedFd.append('attachments', coverPhoto);
-        extraPhotos.forEach((f) => feedFd.append('attachments', f));
-        await pb.collection('feed_posts').create(feedFd);
+        if (fastCover) feedFd.append('attachments', fastCover);
+        fastExtras.forEach((f) => feedFd.append('attachments', f));
+
+        void pb.collection('feed_posts').create(feedFd).then(() => onSuccess()).catch(() => {});
       } else {
         const feedFd = new FormData();
         const resumo = `📁 LANÇAMENTO EM ${folderName.toUpperCase()}\n• Título: ${title.trim()}\n${details.trim() ? `• Detalhes: ${details.trim()}` : ''}`;
@@ -133,7 +163,7 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
         feedFd.append('author_role', String(user.role || 'Membro'));
         feedFd.append('likes', JSON.stringify([]));
         feedFd.append('comments', JSON.stringify([]));
-        extraFiles.forEach((f) => feedFd.append('attachments', f));
+        extraFiles.filter((f) => f.size > 0).forEach((f) => feedFd.append('attachments', f));
         await pb.collection('feed_posts').create(feedFd);
       }
 
@@ -141,7 +171,7 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
       onClose();
     } catch (err) {
       console.error(err);
-      alert('Erro ao salvar lançamento.');
+      setErrorMsg(errorMessage(err) || 'Erro ao salvar no banco de dados.');
     } finally {
       setBusy(false);
     }
@@ -158,23 +188,24 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
             <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#e7f3ff', color: '#1877f2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Package size={20} /></div>
             <div>
               <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>Novo Lançamento: {folderName}</h2>
-              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Salva na pasta oficial, no histórico e publica no Feed</span>
+              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Alimenta o Dashboard oficial, o seu histórico e o Feed</span>
             </div>
           </div>
           <button type="button" onClick={onClose} style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={18} /></button>
         </div>
 
         <form onSubmit={handleSubmit} style={{ padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {errorMsg && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '10px 12px', color: '#b91c1c', fontSize: '0.84rem', fontWeight: 600 }}>⚠️ {errorMsg}</div>}
           {folderKey === 'assets' ? (
             <>
               <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '12px' }}>
                 <div>
                   <label style={labelStyle}>Nome do bem *</label>
-                  <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Cadeira Giratória, Monitor..." style={inputStyle} />
+                  <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Lixeira de aço inox, Cadeira..." style={inputStyle} />
                 </div>
                 <div>
                   <label style={labelStyle}>Número de patrimônio *</label>
-                  <input required value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Ex: PAT-00142" style={{ ...inputStyle, borderColor: duplicateAsset ? '#dc2626' : '#cbd5e1', background: duplicateAsset ? '#fef2f2' : '#fff' }} />
+                  <input required value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Ex: 0011" style={{ ...inputStyle, borderColor: duplicateAsset ? '#dc2626' : '#cbd5e1', background: duplicateAsset ? '#fef2f2' : '#fff' }} />
                 </div>
               </div>
 
@@ -187,12 +218,10 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
 
               {suggestedDescriptions.length > 0 && (
                 <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '10px 12px' }}>
-                  <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#1d4ed8', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}><Sparkles size={14} /> Descrições sugeridas para "{name}":</div>
+                  <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#1d4ed8', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}><Sparkles size={14} /> Descrições já cadastradas para "{name}":</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                     {suggestedDescriptions.map((desc, idx) => (
-                      <button key={idx} type="button" onClick={() => setDescription(desc)} style={{ background: '#fff', border: '1px solid #93c5fd', borderRadius: '6px', padding: '5px 9px', fontSize: '0.78rem', color: '#1e3a8a', cursor: 'pointer', textAlign: 'left' }}>
-                        {desc.length > 70 ? desc.slice(0, 70) + '...' : desc}
-                      </button>
+                      <button key={idx} type="button" onClick={() => setDescription(desc)} style={{ background: '#fff', border: '1px solid #93c5fd', borderRadius: '6px', padding: '5px 9px', fontSize: '0.78rem', color: '#1e3a8a', cursor: 'pointer', textAlign: 'left' }}>{desc.length > 70 ? desc.slice(0, 70) + '...' : desc}</button>
                     ))}
                   </div>
                 </div>
@@ -204,17 +233,13 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
               </div>
 
               <div>
-                <label style={labelStyle}>Local / Onde está o item *</label>
-                <input required value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Digite um novo local ou escolha abaixo..." style={inputStyle} />
-                {savedLocations.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
-                    {savedLocations.map((loc, idx) => (
-                      <button key={idx} type="button" onClick={() => setLocation(loc)} style={{ background: location === loc ? '#1877f2' : '#f1f5f9', color: location === loc ? '#fff' : '#334155', border: '1px solid #cbd5e1', borderRadius: '14px', padding: '3px 10px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <MapPin size={11} /> {loc}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <label style={labelStyle}>Local / Onde está o item (Conectado ao Dashboard) *</label>
+                <select required value={placeId} onChange={(e) => setPlaceId(e.target.value)} style={inputStyle}>
+                  <option value="">Selecione um local cadastrado...</option>
+                  {sortedLocations.map((l) => <option key={l.id} value={l.id}>📍 {locPaths[l.id] || l.name}</option>)}
+                  <option value="__NEW__">+ Cadastrar novo local agora...</option>
+                </select>
+                {placeId === '__NEW__' && <input required value={newLocationName} onChange={(e) => setNewLocationName(e.target.value)} placeholder="Digite o nome do novo local..." style={{ ...inputStyle, marginTop: '8px', borderColor: '#1877f2' }} />}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
@@ -224,9 +249,7 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
                   {suggestedValues.length > 0 && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '5px' }}>
                       {suggestedValues.map((val, idx) => (
-                        <button key={idx} type="button" onClick={() => setValue(String(val))} style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', borderRadius: '12px', padding: '2px 8px', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}>
-                          R$ {val.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                        </button>
+                        <button key={idx} type="button" onClick={() => setValue(String(val))} style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', borderRadius: '12px', padding: '2px 8px', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}>R$ {val.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</button>
                       ))}
                     </div>
                   )}
@@ -239,9 +262,9 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
                   <label style={labelStyle}>Situação *</label>
                   <select value={status} onChange={(e) => setStatus(e.target.value)} style={inputStyle}>
                     <option value="Em uso">Em uso</option>
-                    <option value="Disponível">Disponível (Não está em uso)</option>
+                    <option value="Disponível">Disponível</option>
                     <option value="Em manutenção">Em manutenção</option>
-                    <option value="Inativo">Inativo / Baixado</option>
+                    <option value="Inativo">Inativo</option>
                   </select>
                 </div>
               </div>
@@ -253,15 +276,11 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
 
               <div style={{ background: '#f8fafc', border: '1px dashed #94a3b8', borderRadius: '10px', padding: '12px' }}>
                 <label style={labelStyle}>Foto de Capa (Principal do bem)</label>
-                <input ref={coverCamRef} type="file" accept="image/*" capture="environment" onChange={(e) => setCoverPhoto(e.target.files?. || null)} style={{ display: 'none' }} />
-                <input ref={coverRef} type="file" accept="image/*" onChange={(e) => setCoverPhoto(e.target.files?. || null)} style={{ display: 'none' }} />
+                <input ref={coverCamRef} type="file" accept="image/*" capture="environment" onChange={(e) => setCoverPhoto(e.target.files ? e.target.files : null)} style={{ display: 'none' }} />
+                <input ref={coverRef} type="file" accept="image/*" onChange={(e) => setCoverPhoto(e.target.files ? e.target.files : null)} style={{ display: 'none' }} />
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
-                  <button type="button" onClick={() => coverCamRef.current?.click()} style={{ background: '#1877f2', color: '#fff', border: 'none', padding: '7px 12px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Camera size={16} /> Tirar Foto (Câmera)
-                  </button>
-                  <button type="button" onClick={() => coverRef.current?.click()} style={{ background: '#e2e8f0', color: '#0f172a', border: 'none', padding: '7px 12px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <ImageIcon size={16} /> Escolher da Galeria
-                  </button>
+                  <button type="button" onClick={() => setCameraTarget("cover")} style={{ background: '#1877f2', color: '#fff', border: 'none', padding: '7px 12px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}><Camera size={16} /> Tirar Foto (Câmera)</button>
+                  <button type="button" onClick={() => coverRef.current?.click()} style={{ background: '#e2e8f0', color: '#0f172a', border: 'none', padding: '7px 12px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}><ImageIcon size={16} /> Escolher da Galeria</button>
                   {coverPhoto && <span style={{ fontSize: '0.8rem', color: '#166534', fontWeight: 700 }}>✅ {coverPhoto.name}</span>}
                 </div>
               </div>
@@ -272,12 +291,8 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
                   <input ref={extraCamRef} type="file" accept="image/*" capture="environment" onChange={(e) => { handleAddExtraPhotos(e.target.files); e.target.value = ''; }} style={{ display: 'none' }} />
                   <input ref={extraRef} type="file" accept="image/*" multiple onChange={(e) => { handleAddExtraPhotos(e.target.files); e.target.value = ''; }} style={{ display: 'none' }} />
                   <div style={{ display: 'flex', gap: '6px' }}>
-                    <button type="button" onClick={() => extraCamRef.current?.click()} style={{ background: '#0f172a', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Camera size={14} /> + Câmera
-                    </button>
-                    <button type="button" onClick={() => extraRef.current?.click()} style={{ background: '#334155', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Plus size={14} /> + Galeria
-                    </button>
+                    <button type="button" onClick={() => setCameraTarget("extra")} style={{ background: '#0f172a', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}><Camera size={14} /> + Câmera</button>
+                    <button type="button" onClick={() => extraRef.current?.click()} style={{ background: '#334155', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}><Plus size={14} /> + Galeria</button>
                   </div>
                 </div>
                 {extraPhotos.length > 0 && (
@@ -311,19 +326,12 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', borderTop: '1px solid #e2e8f0', paddingTop: '14px', marginTop: '4px' }}>
             <button type="button" onClick={onClose} style={{ background: '#f1f5f9', color: '#334155', border: 'none', padding: '9px 16px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}>Cancelar</button>
-            <button
-              type="submit"
-              disabled={busy || Boolean(duplicateAsset)}
-              style={{
-                background: duplicateAsset ? '#94a3b8' : '#1877f2',
-                color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontWeight: 700,
-                cursor: duplicateAsset ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
-              }}
-            >
+            <button type="submit" disabled={busy || Boolean(duplicateAsset)} style={{ background: duplicateAsset ? '#94a3b8' : '#1877f2', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: '8px', fontWeight: 700, cursor: duplicateAsset ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <CheckCircle2 size={17} /> {busy ? 'Salvando...' : 'Salvar Lançamento e Publicar'}
             </button>
           </div>
         </form>
+      {cameraTarget && <CameraCaptureModal onClose={() => setCameraTarget(null)} onCapture={(file) => { if (cameraTarget === "cover") setCoverPhoto(file); else setExtraPhotos((prev) => [...prev, file]); }} />}
       </div>
     </div>
   );

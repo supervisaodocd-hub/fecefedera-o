@@ -1,235 +1,187 @@
 import { useEffect, useState } from 'react';
-import { useFetcher } from 'react-router';
-import { Trophy, ExternalLink, Calendar as CalendarIcon, MapPin, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, Shield } from 'lucide-react';
+import { pb } from '@/lib/platform';
+import { FFMS_BASE_COMPETITIONS, type FfmsBaseCompetition } from '@/data/ffms-base-data';
 
-interface Competicao {
-	codigo_campeonato: number;
-	codigo_categoria: number;
-	exercicio: number;
-	campeonato_nome: string;
-}
+export function Championships({ initialCompeticoes = [] }: { initialCompeticoes?: any[] }) {
+  const [competitions, setCompetitions] = useState<FfmsBaseCompetition[]>(FFMS_BASE_COMPETITIONS);
+  const [selectedId, setSelectedId] = useState<string>(FFMS_BASE_COMPETITIONS.at(0)!.id);
+  const [selectedPhase, setSelectedPhase] = useState<string>(FFMS_BASE_COMPETITIONS.at(0)!.activePhase);
+  const [roundIdx, setRoundIdx] = useState<number>(1);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [showAllScorers, setShowAllScorers] = useState(false);
+  const [gameModal, setGameModal] = useState(false);
 
-interface FaseOption {
-	id_campeonatofase: number;
-	Descricao_Fase: string;
-}
+  useEffect(() => {
+    pb.collection('base_championships')
+      .getFullList({ sort: 'category', requestKey: null })
+      .then((recs) => {
+        if (recs.length > 0) {
+          const mapped: FfmsBaseCompetition[] = recs.map((r) => ({
+            id: r.id,
+            name: r.title,
+            groupName: r.category,
+            phases: ['Primeira Fase', 'Segunda Fase', 'Quartas de Final', 'Semifinal', 'Final'],
+            activePhase: r.status || 'Final',
+            standings: Array.isArray(r.standings) ? r.standings : [],
+            rounds: Array.isArray(r.matches) ? r.matches : [],
+            scorers: [],
+          }));
+          setCompetitions(mapped);
+          setSelectedId(mapped.at(0)!.id);
+          setSelectedPhase(mapped.at(0)!.activePhase);
+          setRoundIdx(0);
+        }
+      })
+      .catch(() => {});
+  }, [initialCompeticoes]);
 
-interface FfmsJogo {
-	id_jogo: number;
-	Jogo_DataDDMMYYYY: string;
-	Horario: string;
-	EstadioNomePopular: string;
-	TimeNomeMandante: string;
-	EscudoTimeMandante: string;
-	GolsMandante: number | null;
-	GolsVisitante: number | null;
-	TimeNomeVisitante: string;
-	EscudoTimeVisitante: string;
-}
+  const current = competitions.find((c) => c.id === selectedId) || competitions.at(0)!;
+  const activeRound = current.rounds.at(roundIdx) || current.rounds.at(0);
 
-interface FfmsRodada {
-	rodada: number;
-	jogos: FfmsJogo[];
-}
+  function selectCompetition(comp: FfmsBaseCompetition) {
+    setSelectedId(comp.id);
+    setSelectedPhase(comp.activePhase);
+    setRoundIdx(comp.rounds.length > 1 ? comp.rounds.length - 1 : 0);
+    setShowDropdown(false);
+    setShowAllScorers(false);
+    setGameModal(false);
+  }
 
-interface ChampionshipsProps {
-	initialCompeticoes?: Competicao[];
-}
+  return (
+    <section style={{ marginTop: '28px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      <h2 style={{ color: '#007a3d', fontSize: '1.45rem', fontWeight: 700, letterSpacing: '0.02em', margin: '0 0 14px', textTransform: 'uppercase' }}>
+        CAMPEONATOS
+      </h2>
 
-export function Championships({ initialCompeticoes = [] }: ChampionshipsProps) {
-	const fasesFetcher = useFetcher<{ fases?: FaseOption[] }>();
-	const jogosFetcher = useFetcher<{ rodadas?: FfmsRodada[] }>();
+      <div style={{ background: '#ffffff', borderRadius: '6px', boxShadow: '0 2px 10px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0', overflow: 'visible', marginBottom: '26px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', position: 'relative' }}>
+          <div style={{ background: '#007a3d', color: '#ffffff', padding: '11px 42px 11px 18px', fontWeight: 700, fontSize: '0.96rem', clipPath: 'polygon(0 0, 100% 0, 92% 100%, 0% 100%)' }}>
+            Tabela | {current.name}
+          </div>
+          <div style={{ position: 'relative', paddingRight: '18px' }}>
+            <button type="button" onClick={() => setShowDropdown(!showDropdown)} style={{ background: 'none', border: 'none', color: '#1e293b', fontWeight: 600, fontSize: '0.92rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              Outras Competições <ChevronDown size={15} />
+            </button>
+            {showDropdown && (
+              <div style={{ position: 'absolute', right: '16px', top: '34px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '8px', boxShadow: '0 8px 24px rgba(0,0,0,0.14)', zIndex: 30, minWidth: '250px', overflow: 'hidden' }}>
+                {competitions.map((comp) => (
+                  <button key={comp.id} type="button" onClick={() => selectCompetition(comp)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', border: 'none', background: comp.id === current.id ? '#ecfdf5' : '#fff', color: comp.id === current.id ? '#007a3d' : '#1e293b', fontWeight: comp.id === current.id ? 700 : 500, fontSize: '0.86rem', cursor: 'pointer', borderBottom: '1px solid #f1f5f9' }}>
+                    {comp.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
 
-	const [competicoes] = useState<Competicao[]>(initialCompeticoes);
-	const [selectedComp, setSelectedComp] = useState<Competicao | null>(initialCompeticoes || null);
-	const [selectedFaseId, setSelectedFaseId] = useState<number | null>(null);
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.75fr) minmax(270px, 1fr)', gap: '0' }}>
+          <div style={{ padding: '18px 20px', borderRight: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '18px' }}>
+              {current.phases.map((phase) => {
+                const isActive = phase === selectedPhase;
+                return (
+                  <button key={phase} type="button" onClick={() => setSelectedPhase(phase)} style={{ padding: '7px 14px', border: 'none', borderRadius: '3px', fontSize: '0.84rem', fontWeight: isActive ? 700 : 500, background: isActive ? '#b8bcc2' : 'transparent', color: isActive ? '#ffffff' : '#475569', cursor: 'pointer' }}>
+                    {phase}
+                  </button>
+                );
+              })}
+            </div>
 
-	const fases = fasesFetcher.data?.fases || [];
-	const rodadas = jogosFetcher.data?.rodadas || [];
-	const loading = fasesFetcher.state !== 'idle' || jogosFetcher.state !== 'idle';
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                <thead>
+                  <tr style={{ background: '#f1f3f5', color: '#475569', textAlign: 'center' }}>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 700 }}>{current.groupName}</th>
+                    <th style={{ padding: '8px 6px' }}>Pts</th><th style={{ padding: '8px 6px' }}>J</th><th style={{ padding: '8px 6px' }}>V</th><th style={{ padding: '8px 6px' }}>E</th><th style={{ padding: '8px 6px' }}>D</th><th style={{ padding: '8px 6px' }}>GP</th><th style={{ padding: '8px 6px' }}>GC</th><th style={{ padding: '8px 6px' }}>SG</th><th style={{ padding: '8px 6px' }}>CV</th><th style={{ padding: '8px 6px' }}>CA</th><th style={{ padding: '8px 6px' }}>%</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {current.standings.map((row) => (
+                    <tr key={row.club} style={{ borderBottom: '1px solid #f1f5f9', textAlign: 'center', color: '#1e293b' }}>
+                      <td style={{ padding: '10px', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
+                        <span style={{ color: '#64748b', width: '18px' }}>{row.pos}º</span>
+                        <span style={{ width: '22px', height: '22px', borderRadius: '50%', background: row.badgeColor, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Shield size={12} /></span>
+                        <span>{row.club}</span>
+                      </td>
+                      <td style={{ padding: '10px 6px', fontWeight: 800 }}>{row.pts}</td><td style={{ padding: '10px 6px' }}>{row.j}</td><td style={{ padding: '10px 6px' }}>{row.v}</td><td style={{ padding: '10px 6px' }}>{row.e}</td><td style={{ padding: '10px 6px' }}>{row.d}</td><td style={{ padding: '10px 6px' }}>{row.gp}</td><td style={{ padding: '10px 6px' }}>{row.gc}</td><td style={{ padding: '10px 6px' }}>{row.sg}</td><td style={{ padding: '10px 6px' }}>{row.cv}</td><td style={{ padding: '10px 6px' }}>{row.ca}</td><td style={{ padding: '10px 6px' }}>{row.pct}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div style={{ marginTop: '14px', fontSize: '0.7rem', color: '#64748b', lineHeight: 1.5 }}>
+              <strong>Pts:</strong> Pontos &nbsp;<strong>J:</strong> Jogos &nbsp;<strong>V:</strong> Vitórias &nbsp;<strong>E:</strong> Empates &nbsp;<strong>D:</strong> Derrotas &nbsp;<strong>GP:</strong> Gols Pró &nbsp;<strong>GC:</strong> Gols Contra &nbsp;<strong>SG:</strong> Saldo de Gols<br />
+              <strong>CV:</strong> Cartões Vermelhos &nbsp;<strong>CA:</strong> Cartões Amarelos &nbsp;<strong>%:</strong> Aproveitamento
+            </div>
+          </div>
 
-	// 1. Quando o campeonato muda, busca as fases dele via servidor
-	useEffect(() => {
-		if (!selectedComp) return;
-		setSelectedFaseId(null);
+          <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+            {activeRound && (
+              <>
+                <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
+                  <button type="button" onClick={() => setRoundIdx((prev) => (prev > 0 ? prev - 1 : current.rounds.length - 1))} style={{ background: 'none', border: 'none', color: '#007a3d', cursor: 'pointer', padding: '4px' }}><ChevronLeft size={24} /></button>
+                  <strong style={{ fontSize: '1.1rem', color: '#1e293b' }}>{activeRound.roundTitle}</strong>
+                  <button type="button" onClick={() => setRoundIdx((prev) => (prev + 1) % current.rounds.length)} style={{ background: 'none', border: 'none', color: '#007a3d', cursor: 'pointer', padding: '4px' }}><ChevronRight size={24} /></button>
+                </div>
 
-		fasesFetcher.submit(
-			{
-				intent: 'fases',
-				camp: String(selectedComp.codigo_campeonato),
-				cat: String(selectedComp.codigo_categoria),
-				ano: String(selectedComp.exercicio || 2026),
-			},
-			{ method: 'post' }
-		);
-	}, [selectedComp]);
+                <div style={{ fontSize: '0.78rem', color: '#475569', marginBottom: '14px', textAlign: 'center' }}>
+                  {activeRound.dateTime} - {activeRound.stadium}
+                </div>
 
-	// 2. Assim que as fases chegam, seleciona a última fase automaticamente
-	useEffect(() => {
-		if (fases.length > 0 && !selectedFaseId) {
-			setSelectedFaseId(fases[fases.length - 1].id_campeonatofase);
-		}
-	}, [fases]);
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', marginBottom: '16px', fontSize: '0.86rem', fontWeight: 600 }}>
+                  <span>{activeRound.home}</span>
+                  <span style={{ width: '24px', height: '24px', borderRadius: '50%', background: activeRound.homeColor, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Shield size={13} /></span>
+                  <span style={{ fontWeight: 800, color: '#64748b' }}>{activeRound.homeScore} X {activeRound.awayScore}</span>
+                  <span style={{ width: '24px', height: '24px', borderRadius: '50%', background: activeRound.awayColor, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Shield size={13} /></span>
+                  <span>{activeRound.away}</span>
+                </div>
 
-	// 3. Quando a fase muda, busca os jogos dela via servidor
-	useEffect(() => {
-		if (!selectedFaseId) return;
+                <button type="button" onClick={() => setGameModal(!gameModal)} style={{ background: '#fff', border: '1px solid #94a3b8', borderRadius: '4px', padding: '5px 16px', fontSize: '0.78rem', color: '#334155', cursor: 'pointer', fontWeight: 600 }}>
+                  Sobre o Jogo
+                </button>
+                {gameModal && (
+                  <div style={{ marginTop: '10px', fontSize: '0.76rem', color: '#007a3d', background: '#ecfdf5', padding: '8px 12px', borderRadius: '6px', textAlign: 'center' }}>
+                    {activeRound.details}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
 
-		jogosFetcher.submit(
-			{
-				intent: 'jogos',
-				faseId: String(selectedFaseId),
-			},
-			{ method: 'post' }
-		);
-	}, [selectedFaseId]);
+      <div style={{ background: '#ffffff', borderRadius: '6px', boxShadow: '0 2px 10px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0' }}>
+          <div style={{ background: '#007a3d', color: '#ffffff', padding: '11px 42px 11px 18px', fontWeight: 700, fontSize: '0.96rem', clipPath: 'polygon(0 0, 100% 0, 92% 100%, 0% 100%)' }}>
+            Artilharia | {current.name}
+          </div>
+          <button type="button" onClick={() => setShowAllScorers(!showAllScorers)} style={{ background: 'none', border: 'none', paddingRight: '18px', color: '#1e293b', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer' }}>
+            {showAllScorers ? 'Ver Menos' : 'Ver Mais'}
+          </button>
+        </div>
 
-	return (
-		<section className="championships" aria-labelledby="championships-heading">
-			<header className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-3">
-					<Trophy size={22} />
-					<h2 id="championships-heading">CAMPEONATOS</h2>
-				</div>
-				<a
-					href="https://futebolms.com.br"
-					target="_blank"
-					rel="noreferrer"
-					className="inline-flex items-center gap-1.5 text-xs font-bold text-[#ffd129] hover:underline"
-				>
-					Site oficial FFMS <ExternalLink size={13} />
-				</a>
-			</header>
-
-			{competicoes.length === 0 ? (
-				<div className="championships-empty">
-					<strong>Informações oficiais indisponíveis no momento</strong>
-					<p>
-						Não foi possível verificar os dados das competições diretamente na fonte oficial. Consulte o sistema da
-						FFMS para acompanhar jogos e classificações.
-					</p>
-					<a href="https://futebolms.com.br" target="_blank" rel="noreferrer">
-						Acessar competições da FFMS <ExternalLink size={14} />
-					</a>
-				</div>
-			) : (
-				<div className="p-4 sm:p-5 space-y-4 text-[#173657]">
-					<div className="flex flex-col gap-3 sm:flex-row">
-						<select
-							aria-label="Selecionar campeonato"
-							className="flex-1 rounded-md border border-[#d6e0ee] bg-white px-3 py-2 text-sm font-semibold text-[#173657] shadow-sm focus:border-[#0756a0] focus:outline-none"
-							value={selectedComp ? `${selectedComp.codigo_campeonato}-${selectedComp.codigo_categoria}` : ''}
-							onChange={(e) => {
-								const found = competicoes.find(
-									(c) => `${c.codigo_campeonato}-${c.codigo_categoria}` === e.target.value
-								);
-								if (found) setSelectedComp(found);
-							}}
-						>
-							{competicoes.map((comp) => (
-								<option
-									key={`${comp.codigo_campeonato}-${comp.codigo_categoria}`}
-									value={`${comp.codigo_campeonato}-${comp.codigo_categoria}`}
-								>
-									{comp.campeonato_nome} ({comp.exercicio || 2026})
-								</option>
-							))}
-						</select>
-
-						{fases.length > 0 && (
-							<select
-								aria-label="Selecionar fase"
-								className="rounded-md border border-[#d6e0ee] bg-white px-3 py-2 text-sm font-semibold text-[#173657] shadow-sm focus:border-[#0756a0] focus:outline-none sm:w-56"
-								value={selectedFaseId ?? ''}
-								onChange={(e) => setSelectedFaseId(Number(e.target.value))}
-							>
-								{fases.map((fase) => (
-									<option key={fase.id_campeonatofase} value={fase.id_campeonatofase}>
-										{fase.Descricao_Fase}
-									</option>
-								))}
-							</select>
-						)}
-					</div>
-
-					{loading ? (
-						<div className="flex items-center justify-center gap-2 py-8 text-sm font-medium text-[#60748c]">
-							<Loader2 size={18} className="animate-spin text-[#0756a0]" />
-							<span>Carregando resultados dos jogos...</span>
-						</div>
-					) : rodadas.length === 0 ? (
-						<div className="rounded-lg border border-[#d6e0ee] bg-white p-6 text-center text-sm text-[#60748c]">
-							Nenhum jogo encontrado para esta fase.
-						</div>
-					) : (
-						<div className="space-y-4">
-							{rodadas.map((rodada) => (
-								<div key={rodada.rodada} className="overflow-hidden rounded-lg border border-[#d6e0ee] bg-white shadow-sm">
-									<div className="border-b border-[#d6e0ee] bg-[#e6eef8] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#06376d]">
-										Rodada {rodada.rodada}
-									</div>
-
-									<div className="divide-y divide-[#d6e0ee]">
-										{rodada.jogos.map((jogo) => {
-											const golsM = jogo.GolsMandante !== null ? jogo.GolsMandante : '-';
-											const golsV = jogo.GolsVisitante !== null ? jogo.GolsVisitante : '-';
-
-											return (
-												<div key={jogo.id_jogo} className="p-3.5 transition-colors hover:bg-[#f8fafd]">
-													<div className="mb-2 flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-[#60748c]">
-														<span className="inline-flex items-center gap-1">
-															<CalendarIcon size={12} className="text-[#0756a0]" />
-															{jogo.Jogo_DataDDMMYYYY} • {jogo.Horario}
-														</span>
-														{jogo.EstadioNomePopular && (
-															<span className="inline-flex items-center gap-1">
-																<MapPin size={12} className="text-[#159550]" />
-																{jogo.EstadioNomePopular}
-															</span>
-														)}
-													</div>
-
-													<div className="flex items-center justify-between gap-2 sm:justify-center sm:gap-4">
-														<div className="flex flex-1 items-center justify-end gap-2.5 text-right">
-															<span className="text-sm font-bold leading-tight text-[#173657]">
-																{jogo.TimeNomeMandante}
-															</span>
-															<img
-																src={jogo.EscudoTimeMandante}
-																alt={jogo.TimeNomeMandante}
-																className="h-7 w-7 shrink-0 object-contain"
-																loading="lazy"
-															/>
-														</div>
-
-														<div className="flex shrink-0 items-center gap-1.5 rounded border border-[#d6e0ee] bg-[#f1f5fb] px-3 py-1 text-base font-extrabold text-[#06376d]">
-															<span>{golsM}</span>
-															<span className="text-xs font-semibold text-[#60748c]">x</span>
-															<span>{golsV}</span>
-														</div>
-
-														<div className="flex flex-1 items-center justify-start gap-2.5 text-left">
-															<img
-																src={jogo.EscudoTimeVisitante}
-																alt={jogo.TimeNomeVisitante}
-																className="h-7 w-7 shrink-0 object-contain"
-																loading="lazy"
-															/>
-															<span className="text-sm font-bold leading-tight text-[#173657]">
-																{jogo.TimeNomeVisitante}
-															</span>
-														</div>
-													</div>
-												</div>
-											);
-										})}
-									</div>
-								</div>
-							))}
-						</div>
-					)}
-				</div>
-			)}
-		</section>
-	);
+        <div style={{ padding: '16px 20px' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+            <thead>
+              <tr style={{ background: '#f1f3f5', color: '#475569', textAlign: 'left' }}>
+                <th style={{ padding: '9px 14px', width: '90px', textAlign: 'center' }}>Gols</th>
+                <th style={{ padding: '9px 14px' }}>Jogador</th>
+                <th style={{ padding: '9px 14px', width: '220px' }}>Clube</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(showAllScorers ? current.scorers : current.scorers.slice(0, 5)).map((s, idx) => (
+                <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9', color: '#1e293b' }}>
+                  <td style={{ padding: '10px 14px', textAlign: 'center', fontWeight: 800 }}>{s.goals}</td>
+                  <td style={{ padding: '10px 14px', fontWeight: 600 }}>{s.player}</td>
+                  <td style={{ padding: '10px 14px', color: '#475569' }}>{s.club}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
 }

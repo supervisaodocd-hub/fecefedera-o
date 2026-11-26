@@ -1,3 +1,4 @@
+import { compressImage } from "@/lib/fast-image";
 import { useState } from 'react';
 import type { RecordModel } from 'pocketbase';
 import { X, Save, MapPin } from 'lucide-react';
