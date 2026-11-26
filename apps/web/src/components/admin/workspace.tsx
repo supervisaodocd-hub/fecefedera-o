@@ -17,7 +17,7 @@ import { ClubsFinancePanel } from '@/components/finance/clubs-finance-panel';
 import { CdPanel } from '@/components/cd/cd-panel';
 import { StadiumsModule } from '@/components/stadiums/stadiums-module';
 import { AvancoPanel } from '@/components/avanco/avanco-panel';
-import { FaceFederacao } from '@/components/admin/face-federacao';
+import { Modular } from '@/components/admin/face-federacao';
 import { getAllowedFolders, ALL_FOLDERS } from '@/lib/federation-folders';
 
 export function Workspace({ initialDate }: { initialDate: string }) {
@@ -46,7 +46,7 @@ export function Workspace({ initialDate }: { initialDate: string }) {
     else setSearchParams({ pasta: mapped });
   }
 
-  if (active === 'face_federacao') return <FaceFederacao user={user} onNavigateFolder={go} />;
+  if (active === 'face_federacao') return <Modular user={user} onNavigateFolder={go} />;
 
   const allowed = modules.filter((m) =>
     m.collection === 'users' || m.key === 'construtor' ? user.role === 'TI' : permitted(user, m.key)
@@ -66,7 +66,7 @@ export function Workspace({ initialDate }: { initialDate: string }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <button type="button" onClick={() => go('face_federacao')} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
             <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#1877f2', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '1.35rem' }}>f</div>
-            <span style={{ fontWeight: 800, fontSize: '1.15rem', color: '#1877f2' }}>FaceFederação</span>
+            <span style={{ fontWeight: 800, fontSize: '1.15rem', color: '#1877f2' }}>Modular</span>
           </button>
           <span style={{ color: '#cbd5e1', fontSize: '1.2rem' }}>/</span>
           <strong style={{ color: '#050505', fontSize: '0.95rem' }}>{folderTitle}</strong>

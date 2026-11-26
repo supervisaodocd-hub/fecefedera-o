@@ -22,7 +22,7 @@ export const FEDERATION_FOLDERS = [
   { key: 'cd', name: 'Centro de Desenvolvimento', color: '#6366f1' },
 ];
 
-export function FaceFederacao({ user, onNavigateFolder }: { user: RecordModel; onNavigateFolder: (key: string) => void }) {
+export function Modular({ user, onNavigateFolder }: { user: RecordModel; onNavigateFolder: (key: string) => void }) {
   const allowedFolders = getAllowedFolders(user, false);
   const sidebarFolders = getAllowedFolders(user, true);
   const [currentUser, setCurrentUser] = useState<RecordModel>(user);
@@ -149,7 +149,7 @@ export function FaceFederacao({ user, onNavigateFolder }: { user: RecordModel; o
       <header style={{ background: '#fff', height: '56px', padding: '0 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.1)', position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#1877f2', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '1.4rem' }}>f</div>
-          <span style={{ fontWeight: 800, fontSize: '1.15rem', color: '#1877f2' }}>FaceFederação</span>
+          <span style={{ fontWeight: 800, fontSize: '1.15rem', color: '#1877f2' }}>Modular</span>
           <div style={{ background: '#f0f2f5', borderRadius: '20px', padding: '6px 14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Search size={16} color="#65676b" />
             <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Pesquisar..." style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: '0.88rem', width: '160px' }} />

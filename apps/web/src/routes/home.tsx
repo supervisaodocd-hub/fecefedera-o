@@ -130,7 +130,7 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
                                                 </div>
                                         </div>
                                         <Link to="/login" className="cbf-login-btn">
-                                                <Lock size={15} /> Acesso Administrativo / FaceFederação
+                                                <Lock size={15} /> Acesso Administrativo / Modular
                                         </Link>
                                 </div>
                         </header>
