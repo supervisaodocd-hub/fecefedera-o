@@ -55,7 +55,7 @@ export function Championships({ initialCompeticoes = [] }: { initialCompeticoes?
       </h2>
 
       <div style={{ background: '#ffffff', borderRadius: '6px', boxShadow: '0 2px 10px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0', overflow: 'visible', marginBottom: '26px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', position: 'relative' }}>
+        <div className="ffms-champ-topbar">
           <div style={{ background: '#007a3d', color: '#ffffff', padding: '11px 42px 11px 18px', fontWeight: 700, fontSize: '0.96rem', clipPath: 'polygon(0 0, 100% 0, 92% 100%, 0% 100%)' }}>
             Tabela | {current.name}
           </div>
@@ -75,8 +75,8 @@ export function Championships({ initialCompeticoes = [] }: { initialCompeticoes?
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.75fr) minmax(270px, 1fr)', gap: '0' }}>
-          <div style={{ padding: '18px 20px', borderRight: '1px solid #e2e8f0' }}>
+        <div className="ffms-champ-grid">
+          <div className="ffms-champ-left">
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '18px' }}>
               {current.phases.map((phase) => {
                 const isActive = phase === selectedPhase;
@@ -152,7 +152,7 @@ export function Championships({ initialCompeticoes = [] }: { initialCompeticoes?
       </div>
 
       <div style={{ background: '#ffffff', borderRadius: '6px', boxShadow: '0 2px 10px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0' }}>
+        <div className="ffms-champ-topbar">
           <div style={{ background: '#007a3d', color: '#ffffff', padding: '11px 42px 11px 18px', fontWeight: 700, fontSize: '0.96rem', clipPath: 'polygon(0 0, 100% 0, 92% 100%, 0% 100%)' }}>
             Artilharia | {current.name}
           </div>

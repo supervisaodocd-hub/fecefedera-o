@@ -120,3 +120,88 @@ body:has(.cbf-portal) .institutional-bar {
   .cbf-topbar-inner { flex-direction: column; align-items: flex-start; }
   .institutional-hero-copy { padding: 24px 20px 24px 22%; }
 }
+
+/* AJUSTES COMPLETOS PARA CELULAR (RESPONSIVIDADE MOBILE) */
+.ffms-champ-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(270px, 1fr);
+}
+.ffms-champ-left {
+  padding: 18px 20px;
+  border-right: 1px solid #e2e8f0;
+}
+.ffms-champ-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #e2e8f0;
+  position: relative;
+}
+
+@media (max-width: 768px) {
+  .cbf-topbar-inner {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .cbf-brand {
+    gap: 10px;
+  }
+  .cbf-brand img, .cbf-brand svg {
+    width: 40px !important;
+    height: 40px !important;
+  }
+  .cbf-login-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 10px 14px;
+    font-size: 0.8rem;
+  }
+  .cbf-container {
+    padding: 14px 12px 36px;
+  }
+  .institutional-hero {
+    min-height: 145px;
+    margin-bottom: 16px;
+  }
+  .institutional-hero-stripes {
+    width: 28px;
+    left: 2%;
+  }
+  .institutional-hero-copy {
+    padding: 22px 16px 22px 15%;
+  }
+  .institutional-hero-copy h1 {
+    font-size: 1.25rem !important;
+  }
+  .cbf-section-header {
+    padding: 12px 14px;
+  }
+  .cbf-section-header h2 {
+    font-size: 0.86rem;
+  }
+  .ffms-champ-topbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ffms-champ-topbar > div:first-child {
+    clip-path: none !important;
+    padding: 10px 14px !important;
+    font-size: 0.88rem !important;
+  }
+  .ffms-champ-topbar > div:last-child,
+  .ffms-champ-topbar > button {
+    padding: 10px 14px !important;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .ffms-champ-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .ffms-champ-left {
+    padding: 14px 12px;
+    border-right: none;
+    border-bottom: 1px solid #e2e8f0;
+  }
+}
