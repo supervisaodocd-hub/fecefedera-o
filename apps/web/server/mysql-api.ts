@@ -204,7 +204,6 @@ router.get('/api/files/:col/:id/:filename', async (req, res) => {
   res.send(rows[0].content);
 });
 
-export default router;
 
 router.get('/api/health', async (_req, res) => { await ensureSchema(); res.json({ code: 200, message: 'API is healthy.' }); });
 
