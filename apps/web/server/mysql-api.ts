@@ -3,15 +3,31 @@ import mysql from 'mysql2/promise';
 import crypto from 'node:crypto';
 
 const router = express.Router();
-const pool = mysql.createPool({
-  host: process.env.MYSQL_HOST || 'srv725.hstgr.io',
-  port: Number(process.env.MYSQL_PORT || 3306),
-  user: process.env.MYSQL_USER || 'u178541647_ffms_sistema',
-  password: process.env.MYSQL_PASSWORD || 'Ads742080',
-  database: process.env.MYSQL_DATABASE || 'u178541647_cd_ffms',
-  waitForConnections: true,
-  connectionLimit: 10,
-});
+const dbHosts = [process.env.MYSQL_HOST, "127.0.0.1", "localhost", "srv725.hstgr.io"].filter(Boolean);
+let activePool: mysql.Pool | null = null;
+async function getPool() {
+  if (activePool) return activePool;
+  for (const h of [...new Set(dbHosts)]) {
+    try {
+      const p = mysql.createPool({
+        host: h,
+        port: Number(process.env.MYSQL_PORT || 3306),
+        user: process.env.MYSQL_USER || "u178541647_ffms_sistema",
+        password: process.env.MYSQL_PASSWORD || "Ads742080",
+        database: process.env.MYSQL_DATABASE || "u178541647_cd_ffms",
+        waitForConnections: true,
+        connectionLimit: 10,
+      });
+      await p.query("SELECT 1");
+      activePool = p;
+      return p;
+    } catch {}
+  }
+  throw new Error("Nao foi possivel conectar ao MySQL em nenhum host.");
+}
+const pool = {
+  query: async <T = any>(sql: string, params?: any[]) => (await getPool()).query<T>(sql, params)
+};
 
 let readyPromise: Promise<void> | null = null;
 async function ensureSchema() {
@@ -96,7 +112,7 @@ function matchesFilter(rec: any, filter?: string): boolean {
 
 router.get('/api/health', async (_req, res) => { await ensureSchema(); res.json({ code: 200, message: 'API is healthy.' }); });
 
-router.post('/api/collections/:col/auth-with-password', async (req, res) => {
+router.post('/api/collections/:col/auth-with-password', async (req, res) => { try {
   await ensureSchema();
   const { body } = await readBody(req);
   const iden = String(body.identity || '').trim().toLowerCase();
@@ -118,7 +134,7 @@ router.post('/api/collections/:col/auth-with-password', async (req, res) => {
       return res.json({ token: makeToken(safe), record: safe });
     }
   }
-  return res.status(400).json({ status: 400, message: 'E-mail ou senha inválidos.', data: {} });
+  return res.status(400).json({ status: 400, message: 'E-mail ou senha inválidos.', data: {} }); } catch (err: any) { console.error('Erro login MySQL:', err); return res.status(400).json({ status: 400, message: err?.message || 'Erro ao conectar no banco.', data: {} }); }
 });
 
 router.post('/api/collections/:col/auth-refresh', async (req, res) => {

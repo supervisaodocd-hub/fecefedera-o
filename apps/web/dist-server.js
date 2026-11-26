@@ -62,15 +62,32 @@ import express from "express";
 import mysql from "mysql2/promise";
 import crypto from "node:crypto";
 var router = express.Router();
-var pool = mysql.createPool({
-  host: process.env.MYSQL_HOST || "srv725.hstgr.io",
-  port: Number(process.env.MYSQL_PORT || 3306),
-  user: process.env.MYSQL_USER || "u178541647_ffms_sistema",
-  password: process.env.MYSQL_PASSWORD || "Ads742080",
-  database: process.env.MYSQL_DATABASE || "u178541647_cd_ffms",
-  waitForConnections: true,
-  connectionLimit: 10
-});
+var dbHosts = [process.env.MYSQL_HOST, "127.0.0.1", "localhost", "srv725.hstgr.io"].filter(Boolean);
+var activePool = null;
+async function getPool() {
+  if (activePool) return activePool;
+  for (const h of [...new Set(dbHosts)]) {
+    try {
+      const p = mysql.createPool({
+        host: h,
+        port: Number(process.env.MYSQL_PORT || 3306),
+        user: process.env.MYSQL_USER || "u178541647_ffms_sistema",
+        password: process.env.MYSQL_PASSWORD || "Ads742080",
+        database: process.env.MYSQL_DATABASE || "u178541647_cd_ffms",
+        waitForConnections: true,
+        connectionLimit: 10
+      });
+      await p.query("SELECT 1");
+      activePool = p;
+      return p;
+    } catch {
+    }
+  }
+  throw new Error("Nao foi possivel conectar ao MySQL em nenhum host.");
+}
+var pool = {
+  query: async (sql, params) => (await getPool()).query(sql, params)
+};
 var readyPromise = null;
 async function ensureSchema() {
   if (!readyPromise) {
@@ -158,29 +175,34 @@ router.get("/api/health", async (_req, res) => {
   res.json({ code: 200, message: "API is healthy." });
 });
 router.post("/api/collections/:col/auth-with-password", async (req, res) => {
-  await ensureSchema();
-  const { body } = await readBody(req);
-  const iden = String(body.identity || "").trim().toLowerCase();
-  const pass = String(body.password || "");
-  if (req.params.col === "_superusers") {
-    const suEmail = (process.env.PB_SUPERUSER_EMAIL || "admin@federacao.com").toLowerCase();
-    const suPass = process.env.PB_SUPERUSER_PASSWORD || "Ffms@2026Admin!";
-    if (iden === suEmail && pass === suPass) {
-      const rec = { id: "superuser000001", collectionId: "_superusers", collectionName: "_superusers", email: suEmail };
-      return res.json({ token: makeToken(rec), record: rec });
+  try {
+    await ensureSchema();
+    const { body } = await readBody(req);
+    const iden = String(body.identity || "").trim().toLowerCase();
+    const pass = String(body.password || "");
+    if (req.params.col === "_superusers") {
+      const suEmail = (process.env.PB_SUPERUSER_EMAIL || "admin@federacao.com").toLowerCase();
+      const suPass = process.env.PB_SUPERUSER_PASSWORD || "Ffms@2026Admin!";
+      if (iden === suEmail && pass === suPass) {
+        const rec = { id: "superuser000001", collectionId: "_superusers", collectionName: "_superusers", email: suEmail };
+        return res.json({ token: makeToken(rec), record: rec });
+      }
+      return res.status(400).json({ status: 400, message: "Credenciais inv\xE1lidas.", data: {} });
     }
-    return res.status(400).json({ status: 400, message: "Credenciais inv\xE1lidas.", data: {} });
-  }
-  const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE collection_name = ?`, [req.params.col]);
-  for (const r of rows) {
-    const u = JSON.parse(r.data);
-    if ((String(u.email || "").toLowerCase() === iden || String(u.username || "").toLowerCase() === iden) && u.password === pass) {
-      const safe = { ...u };
-      delete safe.password;
-      return res.json({ token: makeToken(safe), record: safe });
+    const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE collection_name = ?`, [req.params.col]);
+    for (const r of rows) {
+      const u = JSON.parse(r.data);
+      if ((String(u.email || "").toLowerCase() === iden || String(u.username || "").toLowerCase() === iden) && u.password === pass) {
+        const safe = { ...u };
+        delete safe.password;
+        return res.json({ token: makeToken(safe), record: safe });
+      }
     }
+    return res.status(400).json({ status: 400, message: "E-mail ou senha inv\xE1lidos.", data: {} });
+  } catch (err) {
+    console.error("Erro login MySQL:", err);
+    return res.status(400).json({ status: 400, message: err?.message || "Erro ao conectar no banco.", data: {} });
   }
-  return res.status(400).json({ status: 400, message: "E-mail ou senha inv\xE1lidos.", data: {} });
 });
 router.post("/api/collections/:col/auth-refresh", async (req, res) => {
   await ensureSchema();
