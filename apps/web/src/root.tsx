@@ -63,7 +63,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 				<Meta />
 				<Links />
 				<HorizonsPreviewScripts />
-			</head>
+			        <link rel="icon" type="image/svg+xml" href="/logo-ffms.svg" />
+      </head>
 			<body>
 				<div id="root">{children}</div>
 				<ScrollRestoration />
