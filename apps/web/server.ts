@@ -49,9 +49,6 @@ const httpServer = createServer(app);
 app.disable('x-powered-by');
 
 app.use("/hcgi/platform", mysqlApiRouter);
-    res.status(r.status);
-    r.headers.forEach((v, k) => { if (!["content-encoding","transfer-encoding"].includes(k.toLowerCase())) res.setHeader(k, v); });
-    res.send(Buffer.from(await r.arrayBuffer()));
 
 
 app.use(compression());

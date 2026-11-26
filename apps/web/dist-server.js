@@ -1,9 +1,9 @@
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
-var __esm = (fn, res2, err) => function __init() {
+var __esm = (fn, res, err) => function __init() {
   if (err) throw err[0];
   try {
-    return fn && (res2 = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res2;
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
   } catch (e) {
     throw err = [e], e;
   }
@@ -153,11 +153,11 @@ function matchesFilter(rec, filter) {
   }
   return true;
 }
-router.get("/api/health", async (_req, res2) => {
+router.get("/api/health", async (_req, res) => {
   await ensureSchema();
-  res2.json({ code: 200, message: "API is healthy." });
+  res.json({ code: 200, message: "API is healthy." });
 });
-router.post("/api/collections/:col/auth-with-password", async (req, res2) => {
+router.post("/api/collections/:col/auth-with-password", async (req, res) => {
   await ensureSchema();
   const { body } = await readBody(req);
   const iden = String(body.identity || "").trim().toLowerCase();
@@ -167,43 +167,43 @@ router.post("/api/collections/:col/auth-with-password", async (req, res2) => {
     const suPass = process.env.PB_SUPERUSER_PASSWORD || "Ffms@2026Admin!";
     if (iden === suEmail && pass === suPass) {
       const rec = { id: "superuser000001", collectionId: "_superusers", collectionName: "_superusers", email: suEmail };
-      return res2.json({ token: makeToken(rec), record: rec });
+      return res.json({ token: makeToken(rec), record: rec });
     }
-    return res2.status(400).json({ status: 400, message: "Credenciais inv\xE1lidas.", data: {} });
+    return res.status(400).json({ status: 400, message: "Credenciais inv\xE1lidas.", data: {} });
   }
   const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE collection_name = ?`, [req.params.col]);
-  for (const r2 of rows) {
-    const u = JSON.parse(r2.data);
+  for (const r of rows) {
+    const u = JSON.parse(r.data);
     if ((String(u.email || "").toLowerCase() === iden || String(u.username || "").toLowerCase() === iden) && u.password === pass) {
       const safe = { ...u };
       delete safe.password;
-      return res2.json({ token: makeToken(safe), record: safe });
+      return res.json({ token: makeToken(safe), record: safe });
     }
   }
-  return res2.status(400).json({ status: 400, message: "E-mail ou senha inv\xE1lidos.", data: {} });
+  return res.status(400).json({ status: 400, message: "E-mail ou senha inv\xE1lidos.", data: {} });
 });
-router.post("/api/collections/:col/auth-refresh", async (req, res2) => {
+router.post("/api/collections/:col/auth-refresh", async (req, res) => {
   await ensureSchema();
   const auth = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  if (!auth) return res2.status(401).json({ status: 401 });
+  if (!auth) return res.status(401).json({ status: 401 });
   try {
     const p = JSON.parse(Buffer.from(auth.split(".")[1], "base64url").toString("utf8"));
     const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE id = ?`, [p.id]);
-    if (!rows.length) return res2.status(401).json({ status: 401 });
+    if (!rows.length) return res.status(401).json({ status: 401 });
     const safe = JSON.parse(rows[0].data);
     delete safe.password;
-    return res2.json({ token: makeToken(safe), record: safe });
+    return res.json({ token: makeToken(safe), record: safe });
   } catch {
-    return res2.status(401).json({ status: 401 });
+    return res.status(401).json({ status: 401 });
   }
 });
-router.get("/api/collections/:col/records", async (req, res2) => {
+router.get("/api/collections/:col/records", async (req, res) => {
   await ensureSchema();
   const page = Math.max(1, Number(req.query.page || 1));
   const perPage = Math.max(1, Number(req.query.perPage || 50));
   const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE collection_name = ?`, [req.params.col]);
-  let items = rows.map((r2) => {
-    const d = JSON.parse(r2.data);
+  let items = rows.map((r) => {
+    const d = JSON.parse(r.data);
     delete d.password;
     return d;
   }).filter((rec) => matchesFilter(rec, String(req.query.filter || "")));
@@ -211,17 +211,17 @@ router.get("/api/collections/:col/records", async (req, res2) => {
   const desc = sort.startsWith("-");
   const sf = sort.replace(/^[+-]/, "") || "created";
   items.sort((a, b) => desc ? String(b[sf] ?? "").localeCompare(String(a[sf] ?? "")) : String(a[sf] ?? "").localeCompare(String(b[sf] ?? "")));
-  res2.json({ page, perPage, totalItems: items.length, totalPages: Math.max(1, Math.ceil(items.length / perPage)), items: items.slice((page - 1) * perPage, page * perPage) });
+  res.json({ page, perPage, totalItems: items.length, totalPages: Math.max(1, Math.ceil(items.length / perPage)), items: items.slice((page - 1) * perPage, page * perPage) });
 });
-router.get("/api/collections/:col/records/:id", async (req, res2) => {
+router.get("/api/collections/:col/records/:id", async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
-  if (!rows.length) return res2.status(404).json({ status: 404 });
+  if (!rows.length) return res.status(404).json({ status: 404 });
   const d = JSON.parse(rows[0].data);
   delete d.password;
-  res2.json(d);
+  res.json(d);
 });
-router.post("/api/collections/:col/records", async (req, res2) => {
+router.post("/api/collections/:col/records", async (req, res) => {
   await ensureSchema();
   const { body, files } = await readBody(req);
   const id = crypto.randomBytes(8).toString("hex").slice(0, 15);
@@ -235,12 +235,12 @@ router.post("/api/collections/:col/records", async (req, res2) => {
   await pool.query(`INSERT INTO ffms_records (id, collection_name, data, created, updated) VALUES (?, ?, ?, ?, ?)`, [id, req.params.col, JSON.stringify(rec), nowSql, nowSql]);
   const safe = { ...rec };
   delete safe.password;
-  res2.json(safe);
+  res.json(safe);
 });
-router.patch("/api/collections/:col/records/:id", async (req, res2) => {
+router.patch("/api/collections/:col/records/:id", async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
-  if (!rows.length) return res2.status(404).json({ status: 404 });
+  if (!rows.length) return res.status(404).json({ status: 404 });
   const existing = JSON.parse(rows[0].data);
   const { body, files } = await readBody(req);
   const nowIso = (/* @__PURE__ */ new Date()).toISOString();
@@ -254,25 +254,25 @@ router.patch("/api/collections/:col/records/:id", async (req, res2) => {
   await pool.query(`UPDATE ffms_records SET data = ?, updated = ? WHERE id = ?`, [JSON.stringify(updated), nowSql, req.params.id]);
   const safe = { ...updated };
   delete safe.password;
-  res2.json(safe);
+  res.json(safe);
 });
-router.delete("/api/collections/:col/records/:id", async (req, res2) => {
+router.delete("/api/collections/:col/records/:id", async (req, res) => {
   await ensureSchema();
   await pool.query(`DELETE FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
-  res2.status(204).end();
+  res.status(204).end();
 });
-router.get("/api/files/:col/:id/:filename", async (req, res2) => {
+router.get("/api/files/:col/:id/:filename", async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query(`SELECT mime_type, content FROM ffms_files WHERE collection_name = ? AND record_id = ? AND filename = ? LIMIT 1`, [req.params.col, req.params.id, req.params.filename]);
-  if (!rows.length) return res2.status(404).end();
-  res2.setHeader("Content-Type", rows[0].mime_type);
-  res2.send(rows[0].content);
+  if (!rows.length) return res.status(404).end();
+  res.setHeader("Content-Type", rows[0].mime_type);
+  res.send(rows[0].content);
 });
-router.get("/api/health", async (_req, res2) => {
+router.get("/api/health", async (_req, res) => {
   await ensureSchema();
-  res2.json({ code: 200, message: "API is healthy." });
+  res.json({ code: 200, message: "API is healthy." });
 });
-router.post("/api/collections/:col/auth-with-password", async (req, res2) => {
+router.post("/api/collections/:col/auth-with-password", async (req, res) => {
   await ensureSchema();
   const { body } = await readBody(req);
   const iden = String(body.identity || "").trim().toLowerCase();
@@ -282,43 +282,43 @@ router.post("/api/collections/:col/auth-with-password", async (req, res2) => {
     const suPass = process.env.PB_SUPERUSER_PASSWORD || "Ffms@2026Admin!";
     if (iden === suEmail && pass === suPass) {
       const rec = { id: "superuser000001", collectionId: "_superusers", collectionName: "_superusers", email: suEmail };
-      return res2.json({ token: makeToken(rec), record: rec });
+      return res.json({ token: makeToken(rec), record: rec });
     }
-    return res2.status(400).json({ status: 400, message: "Credenciais inv\xE1lidas.", data: {} });
+    return res.status(400).json({ status: 400, message: "Credenciais inv\xE1lidas.", data: {} });
   }
   const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE collection_name = ?`, [req.params.col]);
-  for (const r2 of rows) {
-    const u = JSON.parse(r2.data);
+  for (const r of rows) {
+    const u = JSON.parse(r.data);
     if ((String(u.email || "").toLowerCase() === iden || String(u.username || "").toLowerCase() === iden) && u.password === pass) {
       const safe = { ...u };
       delete safe.password;
-      return res2.json({ token: makeToken(safe), record: safe });
+      return res.json({ token: makeToken(safe), record: safe });
     }
   }
-  return res2.status(400).json({ status: 400, message: "E-mail ou senha inv\xE1lidos.", data: {} });
+  return res.status(400).json({ status: 400, message: "E-mail ou senha inv\xE1lidos.", data: {} });
 });
-router.post("/api/collections/:col/auth-refresh", async (req, res2) => {
+router.post("/api/collections/:col/auth-refresh", async (req, res) => {
   await ensureSchema();
   const auth = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  if (!auth) return res2.status(401).json({ status: 401 });
+  if (!auth) return res.status(401).json({ status: 401 });
   try {
     const p = JSON.parse(Buffer.from(auth.split(".")[1], "base64url").toString("utf8"));
     const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE id = ?`, [p.id]);
-    if (!rows.length) return res2.status(401).json({ status: 401 });
+    if (!rows.length) return res.status(401).json({ status: 401 });
     const safe = JSON.parse(rows[0].data);
     delete safe.password;
-    return res2.json({ token: makeToken(safe), record: safe });
+    return res.json({ token: makeToken(safe), record: safe });
   } catch {
-    return res2.status(401).json({ status: 401 });
+    return res.status(401).json({ status: 401 });
   }
 });
-router.get("/api/collections/:col/records", async (req, res2) => {
+router.get("/api/collections/:col/records", async (req, res) => {
   await ensureSchema();
   const page = Math.max(1, Number(req.query.page || 1));
   const perPage = Math.max(1, Number(req.query.perPage || 50));
   const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE collection_name = ?`, [req.params.col]);
-  let items = rows.map((r2) => {
-    const d = JSON.parse(r2.data);
+  let items = rows.map((r) => {
+    const d = JSON.parse(r.data);
     delete d.password;
     return d;
   }).filter((rec) => matchesFilter(rec, String(req.query.filter || "")));
@@ -326,17 +326,17 @@ router.get("/api/collections/:col/records", async (req, res2) => {
   const desc = sort.startsWith("-");
   const sf = sort.replace(/^[+-]/, "") || "created";
   items.sort((a, b) => desc ? String(b[sf] ?? "").localeCompare(String(a[sf] ?? "")) : String(a[sf] ?? "").localeCompare(String(b[sf] ?? "")));
-  res2.json({ page, perPage, totalItems: items.length, totalPages: Math.max(1, Math.ceil(items.length / perPage)), items: items.slice((page - 1) * perPage, page * perPage) });
+  res.json({ page, perPage, totalItems: items.length, totalPages: Math.max(1, Math.ceil(items.length / perPage)), items: items.slice((page - 1) * perPage, page * perPage) });
 });
-router.get("/api/collections/:col/records/:id", async (req, res2) => {
+router.get("/api/collections/:col/records/:id", async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
-  if (!rows.length) return res2.status(404).json({ status: 404 });
+  if (!rows.length) return res.status(404).json({ status: 404 });
   const d = JSON.parse(rows[0].data);
   delete d.password;
-  res2.json(d);
+  res.json(d);
 });
-router.post("/api/collections/:col/records", async (req, res2) => {
+router.post("/api/collections/:col/records", async (req, res) => {
   await ensureSchema();
   const { body, files } = await readBody(req);
   const id = crypto.randomBytes(8).toString("hex").slice(0, 15);
@@ -350,12 +350,12 @@ router.post("/api/collections/:col/records", async (req, res2) => {
   await pool.query(`INSERT INTO ffms_records (id, collection_name, data, created, updated) VALUES (?, ?, ?, ?, ?)`, [id, req.params.col, JSON.stringify(rec), nowSql, nowSql]);
   const safe = { ...rec };
   delete safe.password;
-  res2.json(safe);
+  res.json(safe);
 });
-router.patch("/api/collections/:col/records/:id", async (req, res2) => {
+router.patch("/api/collections/:col/records/:id", async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
-  if (!rows.length) return res2.status(404).json({ status: 404 });
+  if (!rows.length) return res.status(404).json({ status: 404 });
   const existing = JSON.parse(rows[0].data);
   const { body, files } = await readBody(req);
   const nowIso = (/* @__PURE__ */ new Date()).toISOString();
@@ -369,19 +369,19 @@ router.patch("/api/collections/:col/records/:id", async (req, res2) => {
   await pool.query(`UPDATE ffms_records SET data = ?, updated = ? WHERE id = ?`, [JSON.stringify(updated), nowSql, req.params.id]);
   const safe = { ...updated };
   delete safe.password;
-  res2.json(safe);
+  res.json(safe);
 });
-router.delete("/api/collections/:col/records/:id", async (req, res2) => {
+router.delete("/api/collections/:col/records/:id", async (req, res) => {
   await ensureSchema();
   await pool.query(`DELETE FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
-  res2.status(204).end();
+  res.status(204).end();
 });
-router.get("/api/files/:col/:id/:filename", async (req, res2) => {
+router.get("/api/files/:col/:id/:filename", async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query(`SELECT mime_type, content FROM ffms_files WHERE collection_name = ? AND record_id = ? AND filename = ? LIMIT 1`, [req.params.col, req.params.id, req.params.filename]);
-  if (!rows.length) return res2.status(404).end();
-  res2.setHeader("Content-Type", rows[0].mime_type);
-  res2.send(rows[0].content);
+  if (!rows.length) return res.status(404).end();
+  res.setHeader("Content-Type", rows[0].mime_type);
+  res.send(rows[0].content);
 });
 var mysql_api_default = router;
 
@@ -411,11 +411,6 @@ var app = express2();
 var httpServer = createServer(app);
 app.disable("x-powered-by");
 app.use("/hcgi/platform", mysql_api_default);
-res.status(r.status);
-r.headers.forEach((v, k) => {
-  if (!["content-encoding", "transfer-encoding"].includes(k.toLowerCase())) res.setHeader(k, v);
-});
-res.send(Buffer.from(await r.arrayBuffer()));
 app.use(compression());
 app.use((request, response, next) => {
   if (URL.canParse(request.url, REQUEST_URL_BASE)) {
