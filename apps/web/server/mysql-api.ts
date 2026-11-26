@@ -45,7 +45,7 @@ async function readBody(req: express.Request): Promise<{ body: Record<string, an
   if (ct.includes('multipart/form-data')) {
     const m = ct.match(/boundary=([^;]+)/);
     if (m) {
-      const boundary = m.trim().replace(/^"|"$/g, '');
+      const boundary = m[1].trim().replace(/^"|"$/g, '');
       const fields: Record<string, any> = {};
       const files: any[] = [];
       const sep = Buffer.from(`--${boundary}`);
@@ -62,11 +62,11 @@ async function readBody(req: express.Request): Promise<{ body: Record<string, an
           const fm = hStr.match(/filename="([^"]*)"/);
           const tm = hStr.match(/Content-Type:\s*([^\r\n]+)/i);
           if (nm) {
-            if (fm && fm) files.push({ field: nm, filename: `${Date.now()}_${fm.replace(/[^a-zA-Z0-9._-]/g, '_')}`, mimeType: tm ? tm.trim() : 'application/octet-stream', data: body });
+            if (fm && fm) files.push({ field: nm[1], filename: `${Date.now()}_${fm[1].replace(/[^a-zA-Z0-9._-]/g, '_')}`, mimeType: tm ? tm[1].trim() : 'application/octet-stream', data: body });
             else {
               const vs = body.toString('utf8');
               const val = vs === 'true' ? true : vs === 'false' ? false : vs;
-              fields[nm] = nm in fields ? (Array.isArray(fields[nm]) ? [...fields[nm], val] : [fields[nm], val]) : val;
+              fields[nm[1]] = nm in fields ? (Array.isArray(fields[nm[1]]) ? [...fields[nm[1]], val] : [fields[nm[1]], val]) : val;
             }
           }
         }
@@ -126,10 +126,10 @@ router.post('/api/collections/:col/auth-refresh', async (req, res) => {
   const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!auth) return res.status(401).json({ status: 401 });
   try {
-    const p = JSON.parse(Buffer.from(auth.split('.'), 'base64url').toString('utf8'));
+    const p = JSON.parse(Buffer.from(auth.split(".")[1], 'base64url').toString('utf8'));
     const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE id = ?`, [p.id]);
     if (!rows.length) return res.status(401).json({ status: 401 });
-    const safe = JSON.parse(rows.data); delete safe.password;
+    const safe = JSON.parse(rows[0].data); delete safe.password;
     return res.json({ token: makeToken(safe), record: safe });
   } catch { return res.status(401).json({ status: 401 }); }
 });
@@ -151,7 +151,7 @@ router.get('/api/collections/:col/records/:id', async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
   if (!rows.length) return res.status(404).json({ status: 404 });
-  const d = JSON.parse(rows.data); delete d.password;
+  const d = JSON.parse(rows[0].data); delete d.password;
   res.json(d);
 });
 
@@ -175,7 +175,7 @@ router.patch('/api/collections/:col/records/:id', async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
   if (!rows.length) return res.status(404).json({ status: 404 });
-  const existing = JSON.parse(rows.data);
+  const existing = JSON.parse(rows[0].data);
   const { body, files } = await readBody(req);
   const nowIso = new Date().toISOString();
   const nowSql = nowIso.replace('T', ' ').replace('Z', '');
@@ -200,8 +200,8 @@ router.get('/api/files/:col/:id/:filename', async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query<any[]>(`SELECT mime_type, content FROM ffms_files WHERE collection_name = ? AND record_id = ? AND filename = ? LIMIT 1`, [req.params.col, req.params.id, req.params.filename]);
   if (!rows.length) return res.status(404).end();
-  res.setHeader('Content-Type', rows.mime_type);
-  res.send(rows.content);
+  res.setHeader('Content-Type', rows[0].mime_type);
+  res.send(rows[0].content);
 });
 
 export default router;
@@ -238,10 +238,10 @@ router.post('/api/collections/:col/auth-refresh', async (req, res) => {
   const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!auth) return res.status(401).json({ status: 401 });
   try {
-    const p = JSON.parse(Buffer.from(auth.split('.'), 'base64url').toString('utf8'));
+    const p = JSON.parse(Buffer.from(auth.split(".")[1], 'base64url').toString('utf8'));
     const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE id = ?`, [p.id]);
     if (!rows.length) return res.status(401).json({ status: 401 });
-    const safe = JSON.parse(rows.data); delete safe.password;
+    const safe = JSON.parse(rows[0].data); delete safe.password;
     return res.json({ token: makeToken(safe), record: safe });
   } catch { return res.status(401).json({ status: 401 }); }
 });
@@ -263,7 +263,7 @@ router.get('/api/collections/:col/records/:id', async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
   if (!rows.length) return res.status(404).json({ status: 404 });
-  const d = JSON.parse(rows.data); delete d.password;
+  const d = JSON.parse(rows[0].data); delete d.password;
   res.json(d);
 });
 
@@ -287,7 +287,7 @@ router.patch('/api/collections/:col/records/:id', async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query<any[]>(`SELECT data FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
   if (!rows.length) return res.status(404).json({ status: 404 });
-  const existing = JSON.parse(rows.data);
+  const existing = JSON.parse(rows[0].data);
   const { body, files } = await readBody(req);
   const nowIso = new Date().toISOString();
   const nowSql = nowIso.replace('T', ' ').replace('Z', '');
@@ -312,8 +312,8 @@ router.get('/api/files/:col/:id/:filename', async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query<any[]>(`SELECT mime_type, content FROM ffms_files WHERE collection_name = ? AND record_id = ? AND filename = ? LIMIT 1`, [req.params.col, req.params.id, req.params.filename]);
   if (!rows.length) return res.status(404).end();
-  res.setHeader('Content-Type', rows.mime_type);
-  res.send(rows.content);
+  res.setHeader('Content-Type', rows[0].mime_type);
+  res.send(rows[0].content);
 });
 
 export default router;
