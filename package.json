@@ -6,7 +6,7 @@
   "scripts": {
     "setup": "bun install",
     "dev": "concurrently --kill-others --raw \"npm run dev --prefix apps/web\" \"npm run dev --prefix apps/pocketbase\"",
-    "build": "npm run build --prefix apps/web",
+    "build": "npm run build --prefix apps/web && npx esbuild apps/web/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server-entry.js",
     "start": "node --env-file-if-exists=.env server.js",
     "lint": "concurrently --raw \"npm run lint --prefix apps/web\"",
     "typecheck": "concurrently --raw \"npm run typecheck --prefix apps/web\""

@@ -12,4 +12,4 @@ if (fs.existsSync(pbBin)) {
   ], { stdio: 'inherit', env: process.env });
 }
 
-await import('./apps/web/server.ts');
+await import('./dist/server-entry.js');
