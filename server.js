@@ -12,4 +12,6 @@ if (fs.existsSync(pbBin)) {
   ], { stdio: 'inherit', env: process.env });
 }
 
-await import('./apps/web/dist-server.js');
+import('./apps/web/dist-server.js').catch((err) => {
+  console.error('Erro ao iniciar servidor:', err);
+});
