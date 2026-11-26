@@ -46,7 +46,7 @@ export default defineConfig({
 		headers: {
 			'Cross-Origin-Embedder-Policy': 'credentialless',
 		},
-		allowedHosts: ['.app-preview.com', '.app-preview.io'],
+		allowedHosts: true,
 		fs: {
 			strict: true,
 			allow: [__dirname, path.join(monorepoRoot, 'node_modules')],
@@ -66,7 +66,7 @@ export default defineConfig({
 	preview: {
 		port: 3000,
 		host: '::',
-		allowedHosts: ['.app-preview.com', '.app-preview.io'],
+		allowedHosts: true,
 	},
 	// server.ts imports the server build for its Express app and realtime server, so that module is the SSR entry.
 	environments: {
