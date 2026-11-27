@@ -283,6 +283,7 @@ router.delete("/api/collections/:col/records/:id", async (req, res) => {
   await pool.query(`DELETE FROM ffms_records WHERE collection_name = ? AND id = ?`, [req.params.col, req.params.id]);
   res.status(204).end();
 });
+router.post("/api/files/token", (_req, res) => res.json({ token: "ffms-file-token" }));
 router.get("/api/files/:col/:id/:filename", async (req, res) => {
   await ensureSchema();
   const [rows] = await pool.query(`SELECT mime_type, content FROM ffms_files WHERE collection_name = ? AND record_id = ? AND filename = ? LIMIT 1`, [req.params.col, req.params.id, req.params.filename]);

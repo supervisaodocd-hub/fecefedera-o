@@ -73,7 +73,7 @@ export function AssetsExplorer(){
 
   function open(loc:RecordModel){setPath(p=>[...p,loc]);window.scrollTo({top:0,behavior:'smooth'});}
   function goTo(index:number){setPath(p=>p.slice(0,index+1));}
-  function photoURL(record:RecordModel,field:string){const v=record[field];const file=Array.isArray(v)?v[0]:v;return file&&token?pb.files.getURL(record,file,{token}):'';}
+  function photoURL(record:RecordModel,field:string){const v=record[field];const file=Array.isArray(v)?v[0]:v;return file?pb.files.getURL(record,file,token?{token}:undefined):'';}
 
   async function requestDeleteLocation(loc:RecordModel){
     setDeleteTarget(loc);setDeleteError('');setDeleteChecking(true);setDeleteConfirm(false);
