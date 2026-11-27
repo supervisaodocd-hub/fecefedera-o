@@ -5049,7 +5049,92 @@ tbody tr:hover {
   }
 }
 
-/* LAYOUT ESTILO FACEBOOK MOBILE NO CELULAR (100% LARGURA, LETRAS LEGIVEIS, STORIES DESLIZAVEIS E MENU DE PASTAS) */
+
+/* LAYOUT ESTILO FACEBOOK: 3 COLUNAS NO COMPUTADOR + MOBILE LIMPO NO CELULAR */
+.ff-topbar {
+  background: #fff;
+  height: 56px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+}
+.ff-shell {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 76px 280px 24px;
+  position: relative;
+}
+.ff-left-aside {
+  position: fixed;
+  top: 72px;
+  left: 16px;
+  width: 250px;
+  bottom: 16px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ff-right-aside {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  width: 250px;
+  bottom: 16px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ff-stories-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.ws-topbar {
+  background: #fff;
+  height: 56px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.ws-shell {
+  padding: 18px 20px 18px 276px;
+}
+.ws-aside {
+  position: fixed;
+  top: 72px;
+  left: 16px;
+  width: 244px;
+  bottom: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ws-main {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  min-height: 75vh;
+  overflow-x: auto;
+}
+
 @media (max-width: 960px) {
   .ff-topbar {
     position: sticky !important;
@@ -5092,7 +5177,6 @@ tbody tr:hover {
     flex-direction: column !important;
     gap: 12px !important;
   }
-  /* Stories (4 cartoes coloridos) em carrossel deslizavel igual ao Facebook */
   .ff-stories-grid {
     display: flex !important;
     overflow-x: auto !important;
@@ -5108,7 +5192,6 @@ tbody tr:hover {
     height: 128px !important;
     flex-shrink: 0 !important;
   }
-  /* Pastas da Federacao em acordeao/menu recolhivel limpo no topo */
   .ff-left-aside {
     position: static !important;
     width: 100% !important;
@@ -5140,7 +5223,6 @@ tbody tr:hover {
     width: 100% !important;
     margin-top: 8px !important;
   }
-  /* Caixa de publicacao 100% largura igual ao Facebook */
   .ff-shell form > div:last-child {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
@@ -5151,7 +5233,6 @@ tbody tr:hover {
     justify-content: center !important;
     margin: 0 !important;
   }
-  /* Area interna das pastas (workspace) 100% largura no celular */
   .ws-topbar {
     position: sticky !important;
     top: 0 !important;
