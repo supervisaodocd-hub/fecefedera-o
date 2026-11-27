@@ -5048,3 +5048,177 @@ tbody tr:hover {
     font-size: 8px;
   }
 }
+/* RESPONSIVIDADE COMPLETA DA AREA LOGADA (FEED E PASTAS) NO CELULAR */
+.ff-topbar {
+  background: #fff;
+  height: 56px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+}
+.ff-shell {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 76px 280px 24px;
+  position: relative;
+}
+.ff-left-aside {
+  position: fixed;
+  top: 72px;
+  left: 16px;
+  width: 250px;
+  bottom: 16px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ff-right-aside {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  width: 250px;
+  bottom: 16px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ff-stories-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.ws-topbar {
+  background: #fff;
+  height: 56px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.ws-shell {
+  padding: 18px 20px 18px 276px;
+}
+.ws-aside {
+  position: fixed;
+  top: 72px;
+  left: 16px;
+  width: 244px;
+  bottom: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ws-main {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  min-height: 75vh;
+  overflow-x: auto;
+}
+
+@media (max-width: 960px) {
+  .ff-topbar {
+    height: auto;
+    min-height: 54px;
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ff-topbar input {
+    width: 110px !important;
+  }
+  .ff-topbar nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-around;
+    border-top: 1px solid #f0f2f5;
+    padding-top: 4px;
+  }
+  .ff-topbar nav button {
+    padding: 6px 10px !important;
+    font-size: 0.82rem;
+  }
+  .ff-shell {
+    padding: 108px 12px 24px !important;
+  }
+  .ff-left-aside {
+    position: static !important;
+    width: 100% !important;
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+    gap: 8px !important;
+  }
+  .ff-left-aside > div[style*="border-top"],
+  .ff-left-aside > div[style*="PASTAS"] {
+    display: none !important;
+  }
+  .ff-left-aside button,
+  .ff-left-aside > div {
+    flex-shrink: 0 !important;
+    background: #fff !important;
+    border-radius: 20px !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+  .ff-right-aside {
+    position: static !important;
+    width: 100% !important;
+    margin-top: 16px;
+  }
+  .ff-stories-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  .ws-topbar {
+    height: auto;
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ws-shell {
+    padding: 12px !important;
+  }
+  .ws-aside {
+    position: static !important;
+    width: 100% !important;
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+    gap: 8px !important;
+  }
+  .ws-aside > div {
+    display: none !important;
+  }
+  .ws-aside button {
+    flex-shrink: 0 !important;
+    background: #fff !important;
+    border-radius: 20px !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+  .ws-main {
+    padding: 14px 12px !important;
+  }
+  .ws-main table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}

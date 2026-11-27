@@ -146,7 +146,7 @@ export function Modular({ user, onNavigateFolder }: { user: RecordModel; onNavig
   return (
     <div style={{ background: '#f0f2f5', minHeight: '100vh', margin: 0, width: '100%', overflowX: 'hidden', fontFamily: 'system-ui, sans-serif' }}>
       <style>{".ff-no-scroll::-webkit-scrollbar { display: none; }"}</style>
-      <header style={{ background: '#fff', height: '56px', padding: '0 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.1)', position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50 }}>
+      <header className="ff-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#1877f2', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '1.4rem' }}>f</div>
           <span style={{ fontWeight: 800, fontSize: '1.15rem', color: '#1877f2' }}>Modular</span>
@@ -170,8 +170,8 @@ export function Modular({ user, onNavigateFolder }: { user: RecordModel; onNavig
         </div>
       </header>
 
-      <div style={{ maxWidth: '1360px', margin: '0 auto', padding: '76px 280px 24px', position: 'relative' }}>
-        <aside className="ff-no-scroll" style={{ position: 'fixed', top: '72px', left: '16px', width: '250px', bottom: '16px', overflowY: 'auto', scrollbarWidth: 'none', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <div className="ff-shell">
+        <aside className="ff-no-scroll ff-left-aside">
           <button type="button" onClick={() => { setTab('profile'); setFolderFilter(null); }} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px', borderRadius: '8px', border: 'none', background: tab === 'profile' ? '#e4e6eb' : 'transparent', cursor: 'pointer', textAlign: 'left' }}>
             {renderUserAvatar(currentUser, String(currentUser.name || 'U'), 36)}
             <div><div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{currentUser.name || currentUser.email}</div><div style={{ fontSize: '0.75rem', color: '#65676b' }}>Meu histórico</div></div>
@@ -204,7 +204,7 @@ export function Modular({ user, onNavigateFolder }: { user: RecordModel; onNavig
             />
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+          <div className="ff-stories-grid">
             {allowedFolders.slice(0, 4).map((f) => (
               <button key={f.key} type="button" onClick={() => onNavigateFolder(f.key)} style={{ height: '110px', borderRadius: '12px', border: 'none', padding: '10px', cursor: 'pointer', background: `linear-gradient(160deg, ${f.color}, #1e293b)`, color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'left' }}>
                 <div style={{ width: '30px', height: '30px', borderRadius: '50%', background: 'rgba(255,255,255,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FolderOpen size={15} /></div>

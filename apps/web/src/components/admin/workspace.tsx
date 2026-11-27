@@ -62,7 +62,7 @@ export function Workspace({ initialDate }: { initialDate: string }) {
 
   return (
     <div style={{ background: '#f0f2f5', minHeight: '100vh', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-      <header style={{ background: '#fff', height: '56px', padding: '0 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.1)', position: 'sticky', top: 0, zIndex: 20 }}>
+      <header className="ws-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <button type="button" onClick={() => go('face_federacao')} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
             <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#1877f2', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '1.35rem' }}>f</div>
@@ -83,8 +83,8 @@ export function Workspace({ initialDate }: { initialDate: string }) {
         </div>
       </header>
 
-      <div style={{ padding: '18px 20px 18px 276px' }}>
-        <aside style={{ position: 'fixed', top: '72px', left: '16px', width: '244px', bottom: '16px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <div className="ws-shell">
+        <aside className="ff-no-scroll ws-aside">
           <button type="button" onClick={() => go('face_federacao')} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 10px', borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left', fontWeight: 600, fontSize: '0.88rem', color: '#050505' }}>
             <Home size={18} color="#1877f2" /> Feed & Meu Histórico
           </button>
@@ -98,7 +98,7 @@ export function Workspace({ initialDate }: { initialDate: string }) {
           ))}
         </aside>
 
-        <main style={{ background: '#fff', borderRadius: '12px', padding: '20px', boxShadow: '0 1px 2px rgba(0,0,0,0.08)', minHeight: '75vh' }}>
+        <main className="ws-main">
           {active === 'relatorios' ? <ReportBuilder /> : active === '320' ? <CalendarMediaPanel /> : active === 'cd' ? <CdPanel /> : active === 'estadios' ? <StadiumsModule /> : active === 'avanco' ? <AvancoPanel /> : active === 'financeiro' ? <FinancePanel /> : active === 'clubes_finance' ? <ClubsFinancePanel /> : active === 'dashboard' ? <Dashboard onNavigate={go} /> : selected ? (
             <>
               {selected.collection === 'appointments' && (
