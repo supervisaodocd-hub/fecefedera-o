@@ -59,7 +59,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		<html lang="pt-BR">
 			<head>
 				<meta charSet="utf-8" />
-				<meta name="viewport" content="width=1280" />
+				<meta name="viewport" content="width=device-width, initial-scale=1" />
 				<Meta />
 				<Links />
 				<HorizonsPreviewScripts />

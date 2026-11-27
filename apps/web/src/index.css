@@ -5048,3 +5048,151 @@ tbody tr:hover {
     font-size: 8px;
   }
 }
+
+/* LAYOUT ESTILO FACEBOOK MOBILE NO CELULAR (100% LARGURA, LETRAS LEGIVEIS, STORIES DESLIZAVEIS E MENU DE PASTAS) */
+@media (max-width: 960px) {
+  .ff-topbar {
+    position: sticky !important;
+    top: 0 !important;
+    height: auto !important;
+    padding: 8px 12px !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+  }
+  .ff-topbar > div:first-child {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .ff-topbar input {
+    width: 100% !important;
+    min-width: 60px !important;
+  }
+  .ff-topbar nav {
+    order: 3 !important;
+    width: 100% !important;
+    display: flex !important;
+    justify-content: space-around !important;
+    border-top: 1px solid #e4e6eb !important;
+    padding-top: 4px !important;
+  }
+  .ff-topbar nav button {
+    flex: 1 !important;
+    justify-content: center !important;
+    padding: 8px 6px !important;
+    font-size: 0.88rem !important;
+  }
+  .ff-shell {
+    padding: 10px 10px 32px !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+  /* Stories (4 cartoes coloridos) em carrossel deslizavel igual ao Facebook */
+  .ff-stories-grid {
+    display: flex !important;
+    overflow-x: auto !important;
+    gap: 8px !important;
+    padding-bottom: 4px !important;
+    scrollbar-width: none !important;
+  }
+  .ff-stories-grid::-webkit-scrollbar {
+    display: none !important;
+  }
+  .ff-stories-grid > button {
+    min-width: 118px !important;
+    height: 128px !important;
+    flex-shrink: 0 !important;
+  }
+  /* Pastas da Federacao em acordeao/menu recolhivel limpo no topo */
+  .ff-left-aside {
+    position: static !important;
+    width: 100% !important;
+    max-height: 210px !important;
+    overflow-y: auto !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 6px !important;
+    background: #fff !important;
+    padding: 10px !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08) !important;
+  }
+  .ff-left-aside > div[style*="border-top"] {
+    display: none !important;
+  }
+  .ff-left-aside > div[style*="PASTAS"] {
+    grid-column: 1 / -1 !important;
+    display: block !important;
+  }
+  .ff-left-aside > button,
+  .ff-left-aside > div {
+    background: #f0f2f5 !important;
+    border-radius: 8px !important;
+    padding: 6px 8px !important;
+  }
+  .ff-right-aside {
+    position: static !important;
+    width: 100% !important;
+    margin-top: 8px !important;
+  }
+  /* Caixa de publicacao 100% largura igual ao Facebook */
+  .ff-shell form > div:last-child {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+  .ff-shell form > div:last-child > * {
+    width: 100% !important;
+    justify-content: center !important;
+    margin: 0 !important;
+  }
+  /* Area interna das pastas (workspace) 100% largura no celular */
+  .ws-topbar {
+    position: sticky !important;
+    top: 0 !important;
+    height: auto !important;
+    padding: 8px 12px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .ws-shell {
+    padding: 10px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+  }
+  .ws-aside {
+    position: static !important;
+    width: 100% !important;
+    max-height: 150px !important;
+    overflow-y: auto !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 6px !important;
+    background: #fff !important;
+    padding: 10px !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08) !important;
+  }
+  .ws-aside > div {
+    display: none !important;
+  }
+  .ws-aside button {
+    background: #f0f2f5 !important;
+    border-radius: 8px !important;
+  }
+  .ws-main {
+    padding: 12px !important;
+    width: 100% !important;
+  }
+  .ws-main table {
+    display: block !important;
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+  }
+}
