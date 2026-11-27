@@ -334,7 +334,7 @@ export function Modular({ user, onNavigateFolder }: { user: RecordModel; onNavig
           })}
         </main>
 
-        <aside style={{ position: 'fixed', top: '72px', right: '16px', width: '250px', bottom: '16px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <aside className="ff-no-scroll ff-right-aside">
           <div style={{ background: '#fff', borderRadius: '12px', padding: '14px', boxShadow: '0 1px 2px rgba(0,0,0,0.1)' }}>
             <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#65676b', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}><Users size={16} color="#1877f2" /> Setores Ativos</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
