@@ -1,3 +1,4 @@
+import { AssetBookModal } from '@/components/assets/asset-book-modal';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { RecordModel } from 'pocketbase';
 import { Plus, MapPin, Package, ChevronRight, Home, Search, Pencil, Wrench, Layers3, DollarSign, AlertTriangle, Boxes, Trash2 } from 'lucide-react';
@@ -30,6 +31,7 @@ export function AssetsExplorer(){
   const [deleteError,setDeleteError]=useState('');
   const [deleteChecking,setDeleteChecking]=useState(false);
   const [deleteConfirm,setDeleteConfirm]=useState(false);
+  const [bookOpen,setBookOpen]=useState(false);
   const [deleting,setDeleting]=useState(false);
 
   // Load locations + assets first (no expand — paths are computed locally),
@@ -94,11 +96,12 @@ export function AssetsExplorer(){
     finally{setDeleting(false);}
   }
 
-  if(loading)return <section className="assets-explorer"><div className="empty-state">Carregando estrutura de patrimônio…</div></section>;
+  if(loading)return <section className="assets-explorer"><div className="empty-state">Carregando estrutura de patrimônio…</div>{bookOpen&&<AssetBookModal assets={assets} locs={locs} paths={paths} getPhotoUrl={photoURL} onClose={()=>setBookOpen(false)}/>}
+  </section>;
   if(error)return <section className="assets-explorer"><p className="error-message">{error}<button onClick={load}>Tentar novamente</button></p></section>;
 
   return <section className="assets-explorer">
-    <div className="admin-section-heading"><div><span className="section-label">ORGANIZAÇÃO FÍSICA</span><h1>Patrimônio</h1><p>Locais, espaços e bens da Federação em uma navegação visual.</p></div>{canCreate&&tab==='locais'&&<button className="primary-button" onClick={()=>setLocForm({record:undefined,parent:current?.id})}><Plus size={18}/>Cadastrar {current?'espaço':'local'}</button>}</div>
+    <div className="admin-section-heading"><div><span className="section-label">ORGANIZAÇÃO FÍSICA</span><h1>Patrimônio</h1><p>Locais, espaços e bens da Federação em uma navegação visual.</p></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary-button" onClick={()=>setBookOpen(true)}>📖 Gerar Livro (PDF)</button>{canCreate&&tab==='locais'&&<button className="primary-button" onClick={()=>setLocForm({record:undefined,parent:current?.id})}><Plus size={18}/>Cadastrar {current?'espaço':'local'}</button>}</div></div>
 
     <nav className="assets-tabs"><button className={tab==='dashboard'?'active':''} onClick={()=>setTab('dashboard')}>Dashboard</button><button className={tab==='locais'?'active':''} onClick={()=>setTab('locais')}>Locais</button><button className={tab==='patrimonios'?'active':''} onClick={()=>setTab('patrimonios')}>Patrimônios</button></nav>
 
