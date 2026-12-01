@@ -96,7 +96,7 @@ export function AssetsExplorer(){
     finally{setDeleting(false);}
   }
 
-  if(loading)return <section className="assets-explorer"><div className="empty-state">Carregando estrutura de patrimônio…</div>{bookOpen&&<AssetBookModal assets={assets} locs={locs} paths={paths} getPhotoUrl={photoURL} onClose={()=>setBookOpen(false)}/>}
+  if(loading)return <section className="assets-explorer"><div className="empty-state">Carregando estrutura de patrimônio…</div>
   </section>;
   if(error)return <section className="assets-explorer"><p className="error-message">{error}<button onClick={load}>Tentar novamente</button></p></section>;
 
@@ -160,6 +160,7 @@ export function AssetsExplorer(){
 
     {deleteTarget&&!deleteConfirm&&<div className="modal-backdrop" style={{zIndex:60}}><section className="modal" style={{maxWidth:440}}><button className="close-modal" onClick={()=>{setDeleteTarget(null);setDeleteError('');}} aria-label="Fechar"><Trash2/></button><h2>Excluir local</h2>{deleteChecking?<p>Verificando vínculos de <strong>{deleteTarget.name}</strong>…</p>:<><p>{deleteError||'Não foi possível verificar este local.'}</p><div className="form-actions"><button type="button" className="secondary-button" onClick={()=>{setDeleteTarget(null);setDeleteError('');}}>Fechar</button></div></>}</section></div>}
     {deleteTarget&&deleteConfirm&&<div className="modal-backdrop" style={{zIndex:60}}><section className="modal" style={{maxWidth:440}}><h2>Excluir local</h2><p>Tem certeza que deseja excluir <strong>{deleteTarget.name}</strong>? A ação será registrada na auditoria e não pode ser desfeita.</p>{deleteError&&<p className="error-message">{deleteError}</p>}<div className="form-actions"><button type="button" className="secondary-button" disabled={deleting} onClick={()=>{setDeleteTarget(null);setDeleteError('');}}>Cancelar</button><button className="primary-button" disabled={deleting} onClick={()=>void doDeleteLocation()}><Trash2 size={16}/>{deleting?'Excluindo…':'Excluir'}</button></div></section></div>}
+  {bookOpen&&<AssetBookModal assets={assets} locs={locs} paths={paths} getPhotoUrl={photoURL} onClose={()=>setBookOpen(false)}/>}
   </section>;
 }
 
