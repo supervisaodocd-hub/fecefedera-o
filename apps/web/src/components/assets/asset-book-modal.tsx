@@ -144,7 +144,7 @@ export function AssetBookModal({ assets, locs, paths, getPhotoUrl, onClose }: Pr
         .filter((l) => selectedLoc === 'ALL' || l.id === selectedLoc || (paths[l.id] || '').startsWith(paths[selectedLoc] || '___'))
         .sort((a, b) => (paths[a.id] || a.name || '').localeCompare(paths[b.id] || b.name || ''));
 
-      const sections: { loc?: RecordModel; title: string; items: RecordModel[] }[] = [];
+      const sections: { loc?: RecordModel; title: string; items: RecordModel[]; startPage?: number }[] = [];
       for (const l of sortedLocs) {
         const locItems = filteredAssets.filter((a) => a.place === l.id).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
         if (locItems.length > 0 || l.photo) sections.push({ loc: l, title: paths[l.id] || l.name || 'Local', items: locItems });
@@ -152,8 +152,15 @@ export function AssetBookModal({ assets, locs, paths, getPhotoUrl, onClose }: Pr
       const unlinkedItems = filteredAssets.filter((a) => !a.place);
       if (unlinkedItems.length > 0) sections.push({ title: 'Bens sem Localização Vinculada', items: unlinkedItems });
 
+      const tocPerPage = 26;
+      const tocPageCount = Math.max(1, Math.ceil(sections.length / tocPerPage));
+      for (let t = 0; t < tocPageCount; t++) {
+        startNewPage();
+      }
+
       for (const sec of sections) {
         let curY = startNewPage();
+        sec.startPage = doc.getNumberOfPages();
         setProgress(`Montando setor: ${sec.title} (${sec.items.length} bens)...`);
 
         const summaryText = sec.items.length ? summarizeItems(sec.items) : 'Nenhum bem vinculado ainda.';
@@ -228,6 +235,38 @@ export function AssetBookModal({ assets, locs, paths, getPhotoUrl, onClose }: Pr
           }
           curY += itemH + 5;
         }
+      }
+
+      // PREENCHE O SUMARIO NA PAGINA 2 COM A PAGINA EXATA DE CADA LOCAL
+      for (let t = 0; t < tocPageCount; t++) {
+        doc.setPage(2 + t);
+        doc.setFillColor(27, 54, 104);
+        doc.roundedRect(18, 26, pageW - 36, 12, 2, 2, "F");
+        doc.setTextColor(255, 223, 0);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        doc.text(t === 0 ? "SUMÁRIO — LOCALIZAÇÃO DOS SETORES E BENS" : "SUMÁRIO (CONTINUAÇÃO)", pageW / 2, 33.8, { align: "center" });
+
+        const slice = sections.slice(t * tocPerPage, (t + 1) * tocPerPage);
+        slice.forEach((sec, idx) => {
+          const rowY = 46 + idx * 8.5;
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9.5);
+          doc.setTextColor(15, 23, 42);
+          const label = sec.title + " (" + sec.items.length + " bens)";
+          doc.text(label, 20, rowY);
+
+          const pageTxt = "Página " + (sec.startPage || "-");
+          doc.setTextColor(27, 54, 104);
+          doc.text(pageTxt, pageW - 20, rowY, { align: "right" });
+
+          const labelW = doc.getTextWidth(label);
+          const pageWtxt = doc.getTextWidth(pageTxt);
+          doc.setDrawColor(203, 213, 225);
+          doc.setLineDashPattern([1, 1.5], 0);
+          doc.line(22 + labelW, rowY - 1, pageW - 22 - pageWtxt, rowY - 1);
+          doc.setLineDashPattern([], 0);
+        });
       }
 
       const totalPages = doc.getNumberOfPages();
