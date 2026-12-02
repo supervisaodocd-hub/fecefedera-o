@@ -35,6 +35,8 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [extraFiles, setExtraFiles] = useState<File[]>([]);
+  const [nameFocused, setNameFocused] = useState(false);
+  const [lastUsedPlaceId, setLastUsedPlaceId] = useState("");
 
   const coverRef = useRef<HTMLInputElement>(null);
   const coverCamRef = useRef<HTMLInputElement>(null);
@@ -44,11 +46,36 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
   useEffect(() => {
     if (folderKey === 'assets') {
       Promise.all([
-        pb.collection('assets').getFullList({ sort: 'name', requestKey: null }),
+        pb.collection('assets').getFullList({ sort: '-created', requestKey: null }),
         pb.collection('locations').getFullList({ sort: 'name', requestKey: null })
       ]).then(([a, l]) => {
         setExistingAssets(a);
         setLocations(l);
+
+        // 1. Sugere automaticamente o proximo numero da sequencia (ex: 0103 -> 0104)
+        let maxNum = 0;
+        let padLen = 4;
+        for (const item of a) {
+          const raw = String(item.number || "").trim();
+          const digits = raw.replace(/\D/g, "");
+          if (digits) {
+            const parsed = parseInt(digits, 10);
+            if (!isNaN(parsed) && parsed > maxNum) {
+              maxNum = parsed;
+              padLen = Math.max(padLen, digits.length);
+            }
+          }
+        }
+        if (maxNum > 0) {
+          setNumber((prev) => prev || String(maxNum + 1).padStart(padLen, "0"));
+        }
+
+        // 2. Sugere automaticamente o ultimo local lancado
+        const lastWithPlace = a.find((item) => item.place);
+        if (lastWithPlace?.place) {
+          setLastUsedPlaceId(String(lastWithPlace.place));
+          setPlaceId((prev) => prev || String(lastWithPlace.place));
+        }
       }).catch(() => {});
     }
   }, [folderKey]);
@@ -71,6 +98,36 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
   const suggestedValues = Array.from(new Set(
     matchingAssets.map((a) => Number(a.value)).filter((v) => !isNaN(v) && v > 0)
   )).slice(0, 4);
+
+  // Nomes de bens mais usados (filtrados conforme digita ou todos ao clicar)
+  const suggestedNames = Array.from(new Set(
+    existingAssets
+      .map((a) => String(a.name || "").trim())
+      .filter((n) => n && (!name.trim() || n.toLowerCase().includes(name.trim().toLowerCase())))
+  )).slice(0, 8);
+
+  // Datas de aquisicao mais usadas no sistema
+  const dateCounts: Record<string, number> = {};
+  for (const a of existingAssets) {
+    const d = String(a.acquired || "").slice(0, 10);
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) {
+      dateCounts[d] = (dateCounts[d] || 0) + 1;
+    }
+  }
+  const suggestedDates = Object.entries(dateCounts)
+    .sort((x, y) => y[1] - x[1])
+    .map(([d]) => d)
+    .slice(0, 4);
+
+  function selectSuggestedName(chosenName: string) {
+    setName(chosenName);
+    setNameFocused(false);
+    const sameItems = existingAssets.filter((a) => String(a.name || "").trim().toLowerCase() === chosenName.toLowerCase());
+    const firstDesc = sameItems.map((a) => String(a.description || "").trim()).find(Boolean);
+    const firstVal = sameItems.map((a) => Number(a.value)).find((v) => !isNaN(v) && v > 0);
+    if (firstDesc && !description.trim()) setDescription(firstDesc);
+    if (firstVal && !value) setValue(String(firstVal));
+  }
 
   function handleAddExtraPhotos(newFiles: FileList | null) {
     if (!newFiles) return;
@@ -201,13 +258,29 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
               <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '12px' }}>
                 <div>
                   <label style={labelStyle}>Nome do bem *</label>
-                  <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Lixeira de aço inox, Cadeira..." style={inputStyle} />
+                  <input required value={name} onFocus={() => setNameFocused(true)} onChange={(e) => { setName(e.target.value); setNameFocused(true); }} placeholder="Clique para escolher ou digite o nome do bem..." style={inputStyle} />
                 </div>
                 <div>
                   <label style={labelStyle}>Número de patrimônio *</label>
                   <input required value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Ex: 0011" style={{ ...inputStyle, borderColor: duplicateAsset ? '#dc2626' : '#cbd5e1', background: duplicateAsset ? '#fef2f2' : '#fff' }} />
                 </div>
               </div>
+
+              {nameFocused && suggestedNames.length > 0 && (
+                <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "10px 12px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <span style={{ fontSize: "0.76rem", fontWeight: 700, color: "#1e3a8a", display: "flex", alignItems: "center", gap: "5px" }}>
+                      <Sparkles size={14} /> Nomes já cadastrados (clique para preencher nome, descrição e valor):
+                    </span>
+                    <button type="button" onClick={() => setNameFocused(false)} style={{ background: "none", border: "none", fontSize: "0.74rem", color: "#64748b", cursor: "pointer", fontWeight: 600 }}>Fechar</button>
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                    {suggestedNames.map((n) => (
+                      <button key={n} type="button" onClick={() => selectSuggestedName(n)} style={{ background: "#fff", border: "1px solid #93c5fd", borderRadius: "14px", padding: "4px 10px", fontSize: "0.78rem", fontWeight: 600, color: "#1d4ed8", cursor: "pointer" }}>{n}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {duplicateAsset && (
                 <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '10px 12px', color: '#b91c1c', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
@@ -240,6 +313,14 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
                   <option value="__NEW__">+ Cadastrar novo local agora...</option>
                 </select>
                 {placeId === '__NEW__' && <input required value={newLocationName} onChange={(e) => setNewLocationName(e.target.value)} placeholder="Digite o nome do novo local..." style={{ ...inputStyle, marginTop: '8px', borderColor: '#1877f2' }} />}
+                {lastUsedPlaceId && locPaths[lastUsedPlaceId] && (
+                  <div style={{ marginTop: "5px", display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "0.73rem", color: "#64748b" }}>Último local usado:</span>
+                    <button type="button" onClick={() => setPlaceId(lastUsedPlaceId)} style={{ background: placeId === lastUsedPlaceId ? "#dbeafe" : "#f1f5f9", color: "#1e40af", border: "1px solid #bfdbfe", borderRadius: "12px", padding: "2px 9px", fontSize: "0.73rem", fontWeight: 700, cursor: "pointer" }}>
+                      📍 {locPaths[lastUsedPlaceId]}
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
@@ -257,6 +338,15 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
                 <div>
                   <label style={labelStyle}>Data de aquisição</label>
                   <input type="date" value={acquired} onChange={(e) => setAcquired(e.target.value)} style={inputStyle} />
+                  {suggestedDates.length > 0 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", marginTop: "5px" }}>
+                      {suggestedDates.map((d) => (
+                        <button key={d} type="button" onClick={() => setAcquired(d)} style={{ background: acquired === d ? "#dbeafe" : "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: "12px", padding: "2px 8px", fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>
+                          {new Date(d + "T12:00:00").toLocaleDateString("pt-BR")}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label style={labelStyle}>Situação *</label>
@@ -276,8 +366,8 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
 
               <div style={{ background: '#f8fafc', border: '1px dashed #94a3b8', borderRadius: '10px', padding: '12px' }}>
                 <label style={labelStyle}>Foto de Capa (Principal do bem)</label>
-                <input ref={coverCamRef} type="file" accept="image/*" capture="environment" onChange={(e) => setCoverPhoto(e.target.files ? e.target.files : null)} style={{ display: 'none' }} />
-                <input ref={coverRef} type="file" accept="image/*" onChange={(e) => setCoverPhoto(e.target.files ? e.target.files : null)} style={{ display: 'none' }} />
+                <input ref={coverCamRef} type="file" accept="image/*" capture="environment" onChange={(e) => setCoverPhoto(e.target.files ? e.target.files.item(0) : null)} style={{ display: 'none' }} />
+                <input ref={coverRef} type="file" accept="image/*" onChange={(e) => setCoverPhoto(e.target.files ? e.target.files.item(0) : null)} style={{ display: 'none' }} />
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
                   <button type="button" onClick={() => setCameraTarget("cover")} style={{ background: '#1877f2', color: '#fff', border: 'none', padding: '7px 12px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}><Camera size={16} /> Tirar Foto (Câmera)</button>
                   <button type="button" onClick={() => coverRef.current?.click()} style={{ background: '#e2e8f0', color: '#0f172a', border: 'none', padding: '7px 12px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}><ImageIcon size={16} /> Escolher da Galeria</button>
