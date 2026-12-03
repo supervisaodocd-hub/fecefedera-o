@@ -210,14 +210,24 @@ export function ControlePanel() {
     if (isMjpeg) {
       return <img src={url} alt={cam.name} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />;
     }
+    const bridgeSrc = "http://127.0.0" + encodeURIComponent(url);
     return (
-      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 14, textAlign: 'center', color: '#cbd5e1', background: 'radial-gradient(circle at center, #1e293b 0%, #090d16 100%)' }}>
+      <div style={{ width: "100%", height: "100%", position: "relative", background: "#090d16" }}>
+        <img
+          src={bridgeSrc}
+          alt={cam.name}
+          crossOrigin="anonymous"
+          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; const fb = e.currentTarget.nextElementSibling as HTMLElement; if (fb) fb.style.display = "flex"; }}
+          style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }}
+        />
+        <div style={{ display: "none", width: "100%", height: "100%", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 14, textAlign: "center", color: "#cbd5e1", background: "radial-gradient(circle at center, #1e293b 0%, #090d16 100%)" }}>
         <Wifi size={28} color="#38bdf8" style={{ marginBottom: 8 }} />
         <strong style={{ color: '#fff', fontSize: '0.88rem' }}>{String(cam.brand || 'IP').toUpperCase()} — {cam.ip || 'Rede Local'}</strong>
         <span style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: 4, wordBreak: 'break-all' }}>{url}</span>
-        <span style={{ fontSize: '0.72rem', color: '#fbbf24', marginTop: 8 }}>
-          Pronta via RTSP. Para visualizar direto no navegador em nuvem, informe o link HLS/HTTP da câmera ou ative a ponte RTSP local.
+        <span style={{ fontSize: "0.72rem", color: "#fbbf24", marginTop: 8 }}>
+          Câmera cadastrada na rede local ({cam.ip}). Clique em <strong>Baixar Ponte Câmeras</strong> no topo e execute no seu PC para abrir o vídeo ao vivo aqui.
         </span>
+      </div>
       </div>
     );
   };
@@ -246,6 +256,13 @@ export function ControlePanel() {
               💾 Gravações 78h ({recordings.length})
             </button>
           </div>
+          <button type="button" className="secondary-button" onClick={() => {
+            const blob = new Blob(["import http from \"node:http\";\nimport { spawn } from \"node:child_process\";\n\nconst PORT = 8899;\nhttp.createServer((req, res) => {\n  const u = new URL(req.url || \"/\", \"http://127.0.0.1:\" + PORT);\n  res.setHeader(\"Access-Control-Allow-Origin\", \"*\");\n  if (u.pathname !== \"/stream\") { res.writeHead(200); return res.end(\"Ponte Cameras FFMS Online\"); }\n  const rtsp = u.searchParams.get(\"url\");\n  if (!rtsp) { res.writeHead(400); return res.end(\"Falta parametro url\"); }\n  res.writeHead(200, { \"Content-Type\": \"multipart/x-mixed-replace; boundary=ffmsframe\", \"Cache-Control\": \"no-cache\" });\n  const ff = spawn(\"ffmpeg\", [\"-rtsp_transport\", \"tcp\", \"-i\", rtsp, \"-f\", \"mpjpeg\", \"-q:v\", \"6\", \"-r\", \"12\", \"pipe:1\"]);\n  ff.stdout.pipe(res);\n  req.on(\"close\", () => { try { ff.kill(\"SIGKILL\"); } catch {} });\n}).listen(PORT, \"127.0.0.1\", () => console.log(\"Ponte de Cameras FFMS rodando em http://127.0.0.1:\" + PORT));\n"], { type: "text/javascript" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "ponte-cameras-ffms.mjs";
+            a.click();
+          }} title="Baixe e rode no PC da rede Wi-Fi das câmeras">🔌 Baixar Ponte Câmeras</button>
           <button type="button" className="primary-button" onClick={() => setAddOpen(true)} style={{ background: '#dc2626' }}>
             <Plus size={17} /> Adicionar Câmera
           </button>
