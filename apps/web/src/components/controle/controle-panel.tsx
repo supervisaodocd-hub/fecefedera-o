@@ -32,6 +32,7 @@ export function ControlePanel() {
   const [recordingCamIds, setRecordingCamIds] = useState<Record<string, boolean>>({});
   const recordersRef = useRef<Record<string, { recorder: MediaRecorder; startedAt: number; timer: any }>>({});
   const videoElsRef = useRef<Record<string, HTMLVideoElement | null>>({});
+  const imgElsRef = useRef<Record<string, HTMLImageElement | null>>({});
   const [playingRecUrl, setPlayingRecUrl] = useState<string | null>(null);
   const [playingRecTitle, setPlayingRecTitle] = useState('');
 
@@ -111,7 +112,17 @@ export function ControlePanel() {
   function startRecording(cam: RecordModel) {
     if (recordersRef.current[cam.id]) return;
     const videoEl = videoElsRef.current[cam.id];
-    const stream = (videoEl as any)?.captureStream?.() || (videoEl as any)?.mozCaptureStream?.();
+    const imgEl = imgElsRef.current[cam.id];
+    let stream: MediaStream | null = (videoEl as any)?.captureStream?.() || (videoEl as any)?.mozCaptureStream?.() || null;
+    let drawTimer: any = null;
+    if (!stream && imgEl && imgEl.naturalWidth > 0) {
+      const canvas = document.createElement("canvas");
+      canvas.width = imgEl.naturalWidth || 640;
+      canvas.height = imgEl.naturalHeight || 360;
+      const ctx = canvas.getContext("2d");
+      drawTimer = setInterval(() => { try { ctx?.drawImage(imgEl, 0, 0, canvas.width, canvas.height); } catch {} }, 100);
+      stream = canvas.captureStream(10);
+    }
     if (!stream) {
       alert('Para gravar no navegador, a câmera precisa estar transmitindo vídeo ativo na tela.');
       return;
@@ -120,7 +131,7 @@ export function ControlePanel() {
     const startedAt = Date.now();
     const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
     recorder.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
-    recorder.onstop = async () => {
+    recorder.onstop = async () => { if (drawTimer) clearInterval(drawTimer);
       const blob = new Blob(chunks, { type: 'video/webm' });
       const durationSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
       if (blob.size > 0) {
@@ -214,6 +225,7 @@ export function ControlePanel() {
     return (
       <div style={{ width: "100%", height: "100%", position: "relative", background: "#090d16" }}>
         <img
+          ref={(el) => { if (!isZoomed) imgElsRef.current[cam.id] = el; }}
           src={bridgeSrc}
           alt={cam.name}
           crossOrigin="anonymous"
@@ -257,7 +269,7 @@ export function ControlePanel() {
             </button>
           </div>
           <button type="button" className="secondary-button" onClick={() => {
-            const blob = new Blob(["import http from \"node:http\";\nimport { spawn } from \"node:child_process\";\n\nconst PORT = 8899;\nhttp.createServer((req, res) => {\n  const u = new URL(req.url || \"/\", \"http://127.0.0.1:\" + PORT);\n  res.setHeader(\"Access-Control-Allow-Origin\", \"*\");\n  if (u.pathname !== \"/stream\") { res.writeHead(200); return res.end(\"Ponte Cameras FFMS Online\"); }\n  const rtsp = u.searchParams.get(\"url\");\n  if (!rtsp) { res.writeHead(400); return res.end(\"Falta parametro url\"); }\n  res.writeHead(200, { \"Content-Type\": \"multipart/x-mixed-replace; boundary=ffmsframe\", \"Cache-Control\": \"no-cache\" });\n  const ff = spawn(\"ffmpeg\", [\"-rtsp_transport\", \"tcp\", \"-i\", rtsp, \"-f\", \"mpjpeg\", \"-q:v\", \"6\", \"-r\", \"12\", \"pipe:1\"]);\n  ff.stdout.pipe(res);\n  req.on(\"close\", () => { try { ff.kill(\"SIGKILL\"); } catch {} });\n}).listen(PORT, \"127.0.0.1\", () => console.log(\"Ponte de Cameras FFMS rodando em http://127.0.0.1:\" + PORT));\n"], { type: "text/javascript" });
+            const blob = new Blob(["import http from \"node:http\";\nimport { spawn } from \"node:child_process\";\n\nconst PORT = 8899;\nhttp.createServer((req, res) => {\n  const u = new URL(req.url || \"/\", \"http://localhost:\" + PORT);\n  res.setHeader(\"Access-Control-Allow-Origin\", \"*\");\n  if (u.pathname !== \"/stream\") { res.writeHead(200); return res.end(\"Ponte Cameras FFMS Online\"); }\n  const rtsp = u.searchParams.get(\"url\");\n  if (!rtsp) { res.writeHead(400); return res.end(\"Falta url\"); }\n  console.log(\"[FFMS] Conectando camera:\", rtsp.replace(/:[^:@]+@/, \":***@\"));\n  res.writeHead(200, { \"Content-Type\": \"multipart/x-mixed-replace; boundary=ffmsframe\", \"Cache-Control\": \"no-cache\" });\n  const ff = spawn(\"ffmpeg\", [\"-rtsp_transport\", \"tcp\", \"-i\", rtsp, \"-f\", \"mpjpeg\", \"-q:v\", \"6\", \"-r\", \"12\", \"pipe:1\"]);\n  ff.stdout.pipe(res);\n  ff.stderr.on(\"data\", (d) => { const s = String(d); if (s.includes(\"Error\") || s.includes(\"401\") || s.includes(\"Connection\")) console.log(\"[FFMPEG]\", s.trim()); });\n  req.on(\"close\", () => { try { ff.kill(\"SIGKILL\"); } catch {} });\n}).listen(PORT, () => console.log(\"Ponte de Cameras FFMS rodando em http://localhost:\" + PORT));\n"], { type: "text/javascript" });
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
             a.download = "ponte-cameras-ffms.mjs";
