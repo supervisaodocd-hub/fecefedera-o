@@ -1,3 +1,4 @@
+import { ControlePanel } from '@/components/controle/controle-panel';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { RecordModel } from 'pocketbase';
@@ -99,7 +100,7 @@ export function Workspace({ initialDate }: { initialDate: string }) {
         </aside>
 
         <main className="ws-main">
-          {active === 'relatorios' ? <ReportBuilder /> : active === '320' ? <CalendarMediaPanel /> : active === 'cd' ? <CdPanel /> : active === 'estadios' ? <StadiumsModule /> : active === 'avanco' ? <AvancoPanel /> : active === 'financeiro' ? <FinancePanel /> : active === 'clubes_finance' ? <ClubsFinancePanel /> : active === 'dashboard' ? <Dashboard onNavigate={go} /> : selected ? (
+          {active === 'controle' ? <ControlePanel /> : active === 'relatorios' ? <ReportBuilder /> : active === '320' ? <CalendarMediaPanel /> : active === 'cd' ? <CdPanel /> : active === 'estadios' ? <StadiumsModule /> : active === 'avanco' ? <AvancoPanel /> : active === 'financeiro' ? <FinancePanel /> : active === 'clubes_finance' ? <ClubsFinancePanel /> : active === 'dashboard' ? <Dashboard onNavigate={go} /> : selected ? (
             <>
               {selected.collection === 'appointments' && (
                 <div className="admin-calendar-wrap">
