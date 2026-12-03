@@ -333,4 +333,42 @@ router.get('/api/files/:col/:id/:filename', async (req, res) => {
   res.send(rows[0].content);
 });
 
+
+router.get('/api/cam-feed/:id', async (req, res) => {
+  try {
+    await ensureSchema();
+    const [rows] = await pool.query<any[]>('SELECT data FROM ffms_records WHERE id = ? AND collection_name = "cameras"', [req.params.id]);
+    if (!rows.length) return res.status(404).end("Camera nao encontrada");
+    const cam = JSON.parse(rows.at(0).data);
+    const host = String(cam.ip || "").trim();
+    const port = String(cam.http_port || cam.port || "80").trim();
+    const user = String(cam.username || "admin").trim();
+    const pass = String(cam.password || "").trim();
+    const ch = String(cam.channel || "1").trim();
+    const sub = cam.quality === "hd" ? "0" : "1";
+    const authHeader = "Basic " + Buffer.from(user + ":" + pass).toString("base64");
+
+    const targetUrl = String(cam.stream_url || "").startsWith("http")
+      ? String(cam.stream_url)
+      : "http://" + host + ":" + port + "/cgi-bin/mjpg/video.cgi?channel=" + ch + "&subtype=" + sub;
+
+    const upstream = await fetch(targetUrl, { headers: { Authorization: authHeader } });
+    if (!upstream.ok || !upstream.body) {
+      return res.status(upstream.status || 502).end("Falha ao conectar na camera");
+    }
+    res.setHeader("Content-Type", upstream.headers.get("content-type") || "multipart/x-mixed-replace; boundary=myboundary");
+    res.setHeader("Cache-Control", "no-cache, no-store");
+    const reader = upstream.body.getReader();
+    req.on("close", () => { try { reader.cancel(); } catch {} });
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      res.write(Buffer.from(value));
+    }
+    res.end();
+  } catch (err) {
+    if (!res.headersSent) res.status(502).end("Erro de conexao com a camera");
+  }
+});
+
 export default router;

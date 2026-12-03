@@ -19,6 +19,7 @@ export function ControlePanel() {
   const [gridCols, setGridCols] = useState<1 | 2 | 3>(2);
   const [tab, setTab] = useState<'cameras' | 'gravacoes'>('cameras');
   const [addOpen, setAddOpen] = useState(false);
+  const [editingCamId, setEditingCamId] = useState<string | null>(null);
 
   // Camera ampliada + Zoom dinamico
   const [focusedCam, setFocusedCam] = useState<RecordModel | null>(null);
@@ -41,7 +42,7 @@ export function ControlePanel() {
   const [camName, setCamName] = useState('');
   const [camLocation, setCamLocation] = useState('');
   const [ip, setIp] = useState('');
-  const [port, setPort] = useState('554');
+  const [port, setPort] = useState('8080');
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
   const [channel, setChannel] = useState('1');
@@ -80,7 +81,27 @@ export function ControlePanel() {
     }
     setSavingCam(true);
     try {
-      await pb.collection('cameras').create({
+      const payload = {
+        name: camName.trim(),
+        location: camLocation.trim(),
+        brand,
+        ip: ip.trim(),
+        port: port.trim() || "8080",
+        http_port: port.trim() || "8080",
+        username: username.trim() || "admin",
+        password: password.trim(),
+        channel: channel.trim() || "1",
+        quality,
+        stream_url: streamUrl || "webcam://local",
+        active: true,
+      };
+      if (editingCamId) {
+        await pb.collection("cameras").update(editingCamId, payload);
+      } else {
+        await pb.collection("cameras").create(payload);
+      }
+      setEditingCamId(null);
+      if (false) await pb.collection("cameras").create({
         name: camName.trim(),
         location: camLocation.trim(),
         brand,
@@ -221,15 +242,28 @@ export function ControlePanel() {
     if (isMjpeg) {
       return <img src={url} alt={cam.name} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />;
     }
-        return (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 16, textAlign: "center", color: "#cbd5e1", background: "radial-gradient(circle at center, #1e293b 0%, #090d16 100%)" }}>
-        <Wifi size={28} color="#38bdf8" style={{ marginBottom: 8 }} />
-        <strong style={{ color: "#fff", fontSize: "0.9rem" }}>{String(cam.brand || "IP").toUpperCase()} — {cam.ip || "Câmera IP"}</strong>
-        <span style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: 4 }}>
-          {String(cam.ip || "").startsWith("192.168.")
-            ? "IP local (192.168.x.x) só funciona dentro do Wi-Fi. Para abrir direto no site sem programas, use o DDNS / IP externo da câmera ou link HTTP/HLS."
-            : "Aguardando sinal de vídeo da câmera..."}
-        </span>
+        const proxyUrl = "/hcgi/platform/api/cam-feed/" + cam.id;
+    return (
+      <div style={{ width: "100%", height: "100%", position: "relative", background: "#090d16" }}>
+        <img
+          ref={(el) => { if (!isZoomed) imgElsRef.current[cam.id] = el; }}
+          src={proxyUrl}
+          alt={cam.name}
+          crossOrigin="anonymous"
+          onError={(e) => {
+            (e.currentTarget as HTMLImageElement).style.display = "none";
+            const fb = e.currentTarget.nextElementSibling as HTMLElement;
+            if (fb) fb.style.display = "flex";
+          }}
+          style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }}
+        />
+        <div style={{ display: "none", width: "100%", height: "100%", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 16, textAlign: "center", color: "#cbd5e1", background: "radial-gradient(circle at center, #1e293b 0%, #090d16 100%)" }}>
+          <Wifi size={28} color="#38bdf8" style={{ marginBottom: 8 }} />
+          <strong style={{ color: "#fff", fontSize: "0.9rem" }}>{String(cam.brand || "IP").toUpperCase()} — {cam.ip || "Câmera IP"}</strong>
+          <span style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: 4 }}>
+            Não foi possível alcançar {cam.ip}:{cam.port || "80"}. Verifique se o DDNS Intelbras e a porta HTTP externa estão liberados no roteador.
+          </span>
+        </div>
       </div>
     );
   };
@@ -311,6 +345,22 @@ export function ControlePanel() {
                         </button>
                         <button type="button" onClick={() => openZoomView(cam)} title="Ampliar e dar Zoom" style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 8px', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 3 }}>
                           <ZoomIn size={13} /> Zoom
+                        </button>
+                        <button type="button" onClick={() => {
+                          setEditingCamId(cam.id);
+                          setBrand((cam.brand as any) || "intelbras");
+                          setCamName(String(cam.name || ""));
+                          setCamLocation(String(cam.location || ""));
+                          setIp(String(cam.ip || ""));
+                          setPort(String(cam.http_port || cam.port || "8080"));
+                          setUsername(String(cam.username || "admin"));
+                          setPassword(String(cam.password || ""));
+                          setChannel(String(cam.channel || "1"));
+                          setQuality((cam.quality as any) || "sd");
+                          setCustomUrl(String(cam.stream_url || "").startsWith("http") ? String(cam.stream_url) : "");
+                          setAddOpen(true);
+                        }} title="Editar / Configurar DDNS" style={{ background: "#334155", color: "#fff", border: "none", borderRadius: 6, padding: "4px 8px", fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>
+                          Editar
                         </button>
                         <button type="button" onClick={() => handleDeleteCamera(cam.id)} title="Excluir câmera" style={{ background: '#1e293b', color: '#f87171', border: 'none', borderRadius: 6, padding: '4px 6px', cursor: 'pointer' }}>
                           <Trash2 size={13} />
@@ -429,7 +479,7 @@ export function ControlePanel() {
           <section className="modal large-modal" role="dialog" aria-modal="true" aria-label="Adicionar Câmera">
             <button className="close-modal" onClick={() => setAddOpen(false)} aria-label="Fechar"><X /></button>
             <span className="section-label">INTEGRAÇÃO INTELBRAS & YOOSEE</span>
-            <h2>Adicionar Nova Câmera</h2>
+            <h2>{editingCamId ? "Editar Câmera / Configurar DDNS" : "Adicionar Nova Câmera"}</h2>
 
             <div style={{ display: 'flex', gap: 8, margin: '10px 0 14px', flexWrap: 'wrap' }}>
               {([
@@ -445,7 +495,7 @@ export function ControlePanel() {
 
             <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8, padding: '10px 12px', fontSize: '0.78rem', color: '#334155', marginBottom: 12 }}>
               {brand === 'intelbras' && (
-                <span><strong>Dados necessários Intelbras:</strong> Informe o <strong>IP local ou DDNS Intelbras</strong>, a <strong>Porta RTSP (padrão 554)</strong>, o usuário (<strong>admin</strong>) e a <strong>Chave de Acesso / Senha</strong> que fica na etiqueta da câmera.</span>
+                <span><strong>Acesso via DDNS Intelbras (100% pelo site):</strong> Informe seu endereço <strong>DDNS Intelbras</strong> (ex.: <code>://ddns-intelbras.com.br</code>), a <strong>Porta HTTP</strong> liberada no roteador (ex.: <code>8080</code> ou <code>80</code>), o usuário (<code>admin</code>) e a <strong>Senha</strong> da câmera/DVR.</span>
               )}
               {brand === 'yoosee' && (
                 <span><strong>Dados necessários Yoosee:</strong> No app Yoosee, abra <em>Configurações → Configurações de Rede / NVR</em>, ative o <strong>RTSP</strong> e defina uma senha. Depois informe abaixo o <strong>IP da câmera</strong>, porta <strong>554</strong>, usuário <strong>admin</strong> e essa <strong>senha RTSP</strong>.</span>
@@ -462,8 +512,8 @@ export function ControlePanel() {
 
                 {brand !== 'web' && (
                   <>
-                    <label>Endereço IP ou DDNS *<input required value={ip} onChange={(e) => setIp(e.target.value)} placeholder="Ex: 192.168.1.108" /></label>
-                    <label>Porta RTSP<input value={port} onChange={(e) => setPort(e.target.value)} placeholder="554" /></label>
+                    <label>DDNS Intelbras ou IP Externo *<input required value={ip} onChange={(e) => setIp(e.target.value)} placeholder="Ex: ://ddns-intelbras.com.br" /></label>
+                    <label>Porta HTTP (DDNS)<input value={port} onChange={(e) => setPort(e.target.value)} placeholder="Ex: 8080 ou 80" /></label>
                     <label>Usuário<input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="admin" /></label>
                     <label>{brand === 'intelbras' ? 'Senha / Chave de Acesso *' : 'Senha RTSP (App Yoosee) *'}<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Digite a senha da câmera" /></label>
                     {brand === 'intelbras' && (
