@@ -8,13 +8,13 @@ import { FolhetoModal } from '@/components/home/folheto-modal';
 import { Calendar } from '@/components/home/calendar';
 import { Championships } from '@/components/home/championships';
 import { Link } from 'react-router';
-import { CalendarDays, Lock, BookOpen } from 'lucide-react';
+import { CalendarDays, Lock } from 'lucide-react';
 
 export function meta({ matches, location }: Route.MetaArgs) {
 	return seo(
 		{ matches, location },
 		{
-			title: 'Calendário Público | CD FFMS',
+			title: 'Calendário | CD FFMS',
 			description: 'Calendário oficial do Centro de Desenvolvimento do Futebol de Mato Grosso do Sul. Consulte a agenda de atividades, eventos e disponibilidade de espaços.',
 		}
 	);
@@ -118,19 +118,14 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
                                                         </div>
                                                 </div>
                                         </div>
-                                        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-    <button type="button" onClick={() => setFolhetoAberto(true)} style={{ backgroundColor: "#009c3b", color: "#fff", border: "1px solid rgba(255,255,255,0.25)", borderRadius: "8px", padding: "9px 14px", fontSize: "0.78rem", fontWeight: 800, textTransform: "uppercase", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-      <BookOpen size={15} /> Projeto O Jogo que Transforma
-    </button>
-    <Link to="/login" className="cbf-login-btn">
-      <Lock size={15} /> Acesso Administrativo / Modular
-    </Link>
-  </div>
+                                        <Link to="/login" className="cbf-login-btn">
+                                                <Lock size={15} /> Acesso Administrativo / Modular
+                                        </Link>
                                 </div>
                         </header>
 
                         <main className="cbf-container">
-                                <CalendarIntro />
+                                <CalendarIntro onOpenFolheto={() => setFolhetoAberto(true)} />
 
                                 <section className="cbf-section-card">
                                         <div className="cbf-section-header">

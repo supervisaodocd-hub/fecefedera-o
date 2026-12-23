@@ -1,9 +1,18 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Download, FileText, X } from 'lucide-react';
 
 export function FolhetoModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [modo, setModo] = useState<'folheto' | 'pdf'>('folheto');
   const [pagina, setPagina] = useState(0);
+  const [temPdf, setTemPdf] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetch('/folheto-o-jogo-que-transforma.pdf', { method: 'HEAD' })
+      .then((res) => setTemPdf(res.ok && (res.headers.get('content-type') || '').includes('pdf')))
+      .catch(() => setTemPdf(false));
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const folhas = [
@@ -12,7 +21,7 @@ export function FolhetoModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
       titulo: 'Projeto O Jogo que Transforma',
       subtitulo: 'Centro de Desenvolvimento de Futebol de Base de Mato Grosso do Sul',
       itens: [
-        'Iniciativa da Federação de Futebol de Mato Grosso do Sul (FFMS) em alinhamento com a CBF / FIFA Legacy.',
+        'Iniciativa oficial da Federação de Futebol de Mato Grosso do Sul (FFMS) em alinhamento com as diretrizes da CBF / FIFA Legacy.',
         'Sediado no Centro de Desenvolvimento de Futebol de Base de MS, em Campo Grande – MS.',
         'Presidência: Estevão Petrallás | Grupo de Trabalho da Base (FFMS).'
       ]
@@ -24,7 +33,7 @@ export function FolhetoModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
       itens: [
         'CD de Base MS: Estrutura dedicada à prática esportiva, integração social e desenvolvimento da base em MS.',
         'Cidadania e Valores: Formação humana e profissional, promovendo respeito e educação complementar.',
-        'Polos e Futuro: Expansão gradual pelo estado, fortalecendo oportunidades para crianças e adolescentes.'
+        'Polos e Futuro: Expansão gradual pelo estado, fortalendo oportunidades para crianças e adolescentes.'
       ]
     },
     {
@@ -63,19 +72,23 @@ export function FolhetoModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
             <div style={{ fontSize: '1rem', fontWeight: 900 }}>Folheto: Projeto O Jogo que Transforma</div>
           </div>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="button" onClick={() => setModo(modo === 'folheto' ? 'pdf' : 'folheto')} style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: '6px', padding: '6px 10px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              {modo === 'folheto' ? <><FileText size={14} /> PDF Original</> : <><BookOpen size={14} /> Modo Folheto</>}
-            </button>
-            <a href="/folheto-o-jogo-que-transforma.pdf" download style={{ backgroundColor: '#ffdf00', color: '#002776', borderRadius: '6px', padding: '6px 10px', fontSize: '0.75rem', fontWeight: 800, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              <Download size={14} /> Baixar
-            </a>
+            {temPdf && (
+              <>
+                <button type="button" onClick={() => setModo(modo === 'folheto' ? 'pdf' : 'folheto')} style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: '6px', padding: '6px 10px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  {modo === 'folheto' ? <><FileText size={14} /> PDF Original</> : <><BookOpen size={14} /> Modo Folheto</>}
+                </button>
+                <a href="/folheto-o-jogo-que-transforma.pdf" download style={{ backgroundColor: '#ffdf00', color: '#002776', borderRadius: '6px', padding: '6px 10px', fontSize: '0.75rem', fontWeight: 800, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <Download size={14} /> Baixar
+                </a>
+              </>
+            )}
             <button type="button" onClick={onClose} style={{ backgroundColor: '#dc2626', color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 10px', cursor: 'pointer' }}>
               <X size={16} />
             </button>
           </div>
         </div>
 
-        {modo === 'folheto' ? (
+        {modo === 'folheto' || !temPdf ? (
           <div style={{ padding: '20px', overflowY: 'auto', backgroundColor: '#f1f5f9', flex: 1 }}>
             <div style={{ backgroundColor: '#fff', borderRadius: '12px', borderTop: '6px solid #009c3b', padding: '22px' }}>
               <span style={{ backgroundColor: '#002776', color: '#ffdf00', fontSize: '0.7rem', fontWeight: 800, padding: '3px 8px', borderRadius: '4px' }}>{atual.etiqueta}</span>

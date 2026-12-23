@@ -12,7 +12,7 @@ import {
 type RawVideo = { item?: string; x?: number; y?: number; scale?: number; autoplay?: boolean; loop?: boolean; muted?: boolean };
 type RawPhoto = { item: string; x?: number; y?: number; scale?: number };
 
-export function CalendarIntro() {
+export function CalendarIntro({ onOpenFolheto }: { onOpenFolheto?: () => void }) {
   const [config, setConfig] = useState<CalendarMediaConfig>(DEFAULT_CONFIG);
   const [media, setMedia] = useState<Record<string, RecordModel>>({});
 
@@ -75,5 +75,5 @@ export function CalendarIntro() {
     };
   }, []);
 
-  return <CalendarHeroView config={config} media={media} />;
+  return <CalendarHeroView config={config} media={media} onOpenFolheto={onOpenFolheto} />;
 }
