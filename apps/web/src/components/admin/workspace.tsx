@@ -1,5 +1,5 @@
 import { ControlePanel } from '@/components/controle/controle-panel';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { RecordModel } from 'pocketbase';
 import { ArrowLeft, FolderOpen, LogOut, Home } from 'lucide-react';
@@ -7,17 +7,18 @@ import { useAuth } from '@/hooks/use-auth';
 import { modules } from '@/data/modules';
 import { pb, permitted } from '@/lib/platform';
 import { Dashboard } from '@/components/admin/dashboard';
+const TimeClockPanel = lazy(() => import('@/components/admin/time-clock-panel').then(m => ({ default: m.TimeClockPanel })));
 import { ModulePanel } from '@/components/admin/module-panel';
 import { Calendar } from '@/components/home/calendar';
 import { AppointmentForm } from '@/components/admin/appointment-form';
-import { ReportBuilder } from '@/components/reports/report-builder';
+const ReportBuilder = lazy(() => import('@/components/reports/report-builder').then(m => ({ default: m.ReportBuilder })));
 import { AssetsExplorer } from '@/components/assets/assets-explorer';
 import { CalendarMediaPanel } from '@/components/admin/calendar-media-panel';
-import { FinancePanel } from '@/components/finance/finance-panel';
-import { ClubsFinancePanel } from '@/components/finance/clubs-finance-panel';
-import { CdPanel } from '@/components/cd/cd-panel';
-import { StadiumsModule } from '@/components/stadiums/stadiums-module';
-import { AvancoPanel } from '@/components/avanco/avanco-panel';
+const FinancePanel = lazy(() => import('@/components/finance/finance-panel').then(m => ({ default: m.FinancePanel })));
+const ClubsFinancePanel = lazy(() => import('@/components/finance/clubs-finance-panel').then(m => ({ default: m.ClubsFinancePanel })));
+const CdPanel = lazy(() => import('@/components/cd/cd-panel').then(m => ({ default: m.CdPanel })));
+const StadiumsModule = lazy(() => import('@/components/stadiums/stadiums-module').then(m => ({ default: m.StadiumsModule })));
+const AvancoPanel = lazy(() => import('@/components/avanco/avanco-panel').then(m => ({ default: m.AvancoPanel })));
 import { Modular } from '@/components/admin/face-federacao';
 import { getAllowedFolders, ALL_FOLDERS } from '@/lib/federation-folders';
 
@@ -47,7 +48,7 @@ export function Workspace({ initialDate }: { initialDate: string }) {
     else setSearchParams({ pasta: mapped });
   }
 
-  if (active === 'face_federacao') return <Modular user={user} onNavigateFolder={go} />;
+  if (active === 'face_federacao') return <Suspense fallback={<div className="empty-state">Carregando módulo…</div>}><Modular user={user} onNavigateFolder={go} /></Suspense>;
 
   const allowed = modules.filter((m) =>
     m.collection === 'users' || m.key === 'construtor' ? user.role === 'TI' : permitted(user, m.key)
@@ -99,8 +100,8 @@ export function Workspace({ initialDate }: { initialDate: string }) {
           ))}
         </aside>
 
-        <main className="ws-main">
-          {active === 'controle' ? <ControlePanel /> : active === 'relatorios' ? <ReportBuilder /> : active === '320' ? <CalendarMediaPanel /> : active === 'cd' ? <CdPanel /> : active === 'estadios' ? <StadiumsModule /> : active === 'avanco' ? <AvancoPanel /> : active === 'financeiro' ? <FinancePanel /> : active === 'clubes_finance' ? <ClubsFinancePanel /> : active === 'dashboard' ? <Dashboard onNavigate={go} /> : selected ? (
+        <main className="ws-main"><Suspense fallback={<div className="empty-state">Carregando…</div>}>
+          {active === 'ponto_eletronico' ? <TimeClockPanel /> : active === 'controle' ? <ControlePanel /> : active === 'relatorios' ? <ReportBuilder /> : active === '320' ? <CalendarMediaPanel /> : active === 'cd' ? <CdPanel /> : active === 'estadios' ? <StadiumsModule /> : active === 'avanco' ? <AvancoPanel /> : active === 'financeiro' ? <FinancePanel /> : active === 'clubes_finance' ? <ClubsFinancePanel /> : active === 'dashboard' ? <Dashboard onNavigate={go} /> : selected ? (
             <>
               {selected.collection === 'appointments' && (
                 <div className="admin-calendar-wrap">
@@ -112,7 +113,7 @@ export function Workspace({ initialDate }: { initialDate: string }) {
             </>
           ) : dynamicModule ? <ModulePanel key={active} module={dynamicModule} /> : <div className="empty-state">Pasta não encontrada.</div>}
           {newEvent && <AppointmentForm onClose={() => setNewEvent(false)} onSaved={() => setNewEvent(false)} />}
-        </main>
+        </Suspense></main>
       </div>
     </div>
   );

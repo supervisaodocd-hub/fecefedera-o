@@ -24,6 +24,7 @@ export const ALL_FOLDERS: FederationFolder[] = [
   { key: 'spaces', permKey: 'espacos', name: 'Espaços & Locais', color: '#84cc16' },
   { key: 'avanco', permKey: 'avanco', name: 'AVANÇO & Mídia', color: '#ec4899' },
   { key: 'cd', permKey: 'cd', name: 'Centro de Desenvolvimento', color: '#6366f1' },
+  { key: 'ponto_eletronico', permKey: 'ponto_eletronico', name: 'Ponto Eletrônico', color: '#0284c7' },
   { key: 'dashboard', permKey: 'painel', name: 'Painel & Indicadores', color: '#0f172a', isSystem: true },
   { key: 'relatorios', permKey: 'relatorios', name: 'Relatórios', color: '#475569', isSystem: true },
   { key: 'audit', permKey: 'auditoria', name: 'Auditoria & Logs', color: '#78716c', isSystem: true },
@@ -35,6 +36,7 @@ export function getAllowedFolders(user: RecordModel | null | undefined, includeS
   return ALL_FOLDERS.filter((f) => {
     if (!includeSystem && f.isSystem) return false;
     if (f.key === 'users') return user.role === 'TI';
+    if (f.key === 'ponto_eletronico') return true;
     return permitted(user, f.permKey);
   });
 }

@@ -35,6 +35,9 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [extraFiles, setExtraFiles] = useState<File[]>([]);
+  const [activityDate, setActivityDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [activityTime, setActivityTime] = useState(() => new Date().toTimeString().slice(0, 5));
+  const [activityStatus, setActivityStatus] = useState("ATIVIDADE REALIZADA");
   const [nameFocused, setNameFocused] = useState(false);
   const [lastUsedPlaceId, setLastUsedPlaceId] = useState("");
 
@@ -209,6 +212,46 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
         fastExtras.forEach((f) => feedFd.append('attachments', f));
 
         void pb.collection('feed_posts').create(feedFd).then(() => onSuccess()).catch(() => {});
+      } else if (folderKey === "maintenance" || folderKey === "manutencoes") {
+        const rawPhotos = [
+          ...(coverPhoto && coverPhoto.size > 0 ? [coverPhoto] : []),
+          ...extraPhotos.filter((f) => f.size > 0),
+          ...extraFiles.filter((f) => f.size > 0),
+        ];
+        const fastPhotos = await Promise.all(rawPhotos.map((f) => compressImage(f)));
+        const dataBr = activityDate ? activityDate.split("-").reverse().join("/") : "";
+        const descCompleta = [
+          dataBr ? "Data da Atividade: " + dataBr + (activityTime ? " às " + activityTime : "") : "",
+          details.trim()
+        ].filter(Boolean).join("\n");
+
+        const maintFd = new FormData();
+        maintFd.append("problem", title.trim());
+        maintFd.append("description", descCompleta);
+        maintFd.append("priority", "Normal");
+        maintFd.append("assigned", String(user.name || ""));
+        maintFd.append("status", activityStatus);
+        maintFd.append("requester", user.id);
+        fastPhotos.forEach((f) => maintFd.append("photos", f));
+        await pb.collection("maintenance").create(maintFd);
+
+        const feedFd = new FormData();
+        const resumo = [
+          "🛠️ ATIVIDADE DIÁRIA / MANUTENÇÃO: " + title.trim(),
+          dataBr ? "• Data/Horário: " + dataBr + (activityTime ? " às " + activityTime : "") + " | Status: " + activityStatus : "• Status: " + activityStatus,
+          details.trim() ? "• Detalhes: " + details.trim() : ""
+        ].filter(Boolean).join("\n");
+
+        feedFd.append("content", resumo);
+        feedFd.append("folder_key", folderKey);
+        feedFd.append("folder_name", folderName);
+        feedFd.append("author", user.id);
+        feedFd.append("author_name", String(user.name || user.email || "Membro"));
+        feedFd.append("author_role", String(user.role || "Membro"));
+        feedFd.append("likes", JSON.stringify([]));
+        feedFd.append("comments", JSON.stringify([]));
+        fastPhotos.forEach((f) => feedFd.append("attachments", f));
+        await pb.collection("feed_posts").create(feedFd);
       } else {
         const feedFd = new FormData();
         const resumo = `📁 LANÇAMENTO EM ${folderName.toUpperCase()}\n• Título: ${title.trim()}\n${details.trim() ? `• Detalhes: ${details.trim()}` : ''}`;
@@ -391,6 +434,64 @@ export function FolderLaunchModal({ folderKey, folderName, user, onClose, onSucc
                       <span key={idx} style={{ background: '#e2e8f0', padding: '4px 10px', borderRadius: '16px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <ImageIcon size={13} /> {file.name}
                         <button type="button" onClick={() => removeExtraPhoto(idx)} style={{ background: 'none', border: 'none', color: '#dc2626', fontWeight: 700, cursor: 'pointer', padding: 0 }}>×</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (folderKey === "maintenance" || folderKey === "manutencoes") ? (
+            <>
+              <div>
+                <label style={labelStyle}>Atividade Diária Realizada / Assunto *</label>
+                <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Manutenção do gramado, limpeza dos vestiários..." style={inputStyle} />
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.2fr", gap: "10px" }}>
+                <div>
+                  <label style={labelStyle}>Data da Atividade *</label>
+                  <input type="date" required value={activityDate} onChange={(e) => setActivityDate(e.target.value)} style={inputStyle} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Horário *</label>
+                  <input type="time" required value={activityTime} onChange={(e) => setActivityTime(e.target.value)} style={inputStyle} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Situação *</label>
+                  <select value={activityStatus} onChange={(e) => setActivityStatus(e.target.value)} style={inputStyle}>
+                    <option value="ATIVIDADE REALIZADA">ATIVIDADE REALIZADA</option>
+                    <option value="EM MANUTENÇÃO">EM MANUTENÇÃO</option>
+                    <option value="AGUARDANDO ATENDIMENTO">AGUARDANDO ATENDIMENTO</option>
+                    <option value="RESOLVIDO">RESOLVIDO</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label style={labelStyle}>Descrição / Observações da Atividade</label>
+                <textarea rows={3} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Descreva o que foi realizado, equipe envolvida ou observações..." style={inputStyle} />
+              </div>
+
+              <div style={{ background: "#f8fafc", border: "1px dashed #94a3b8", borderRadius: "10px", padding: "12px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                  <label style={{ ...labelStyle, margin: 0 }}>Fotos da Atividade ({extraPhotos.length} anexada{extraPhotos.length === 1 ? "" : "s"})</label>
+                  <input ref={extraRef} type="file" accept="image/*" multiple onChange={(e) => { handleAddExtraPhotos(e.target.files); e.target.value = ""; }} style={{ display: "none" }} />
+                  <div style={{ display: "flex", gap: "8px" }}>
+                    <button type="button" onClick={() => setCameraTarget("extra")} style={{ background: "#1877f2", color: "#fff", border: "none", padding: "7px 12px", borderRadius: "8px", fontSize: "0.8rem", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}>
+                      <Camera size={15} /> Tirar Foto (Câmera)
+                    </button>
+                    <button type="button" onClick={() => extraRef.current?.click()} style={{ background: "#e2e8f0", color: "#0f172a", border: "none", padding: "7px 12px", borderRadius: "8px", fontSize: "0.8rem", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}>
+                      <ImageIcon size={15} /> Escolher da Galeria
+                    </button>
+                  </div>
+                </div>
+
+                {extraPhotos.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "10px" }}>
+                    {extraPhotos.map((file, idx) => (
+                      <span key={idx} style={{ background: "#e2e8f0", padding: "4px 10px", borderRadius: "16px", fontSize: "0.78rem", display: "flex", alignItems: "center", gap: "6px", fontWeight: 600 }}>
+                        <ImageIcon size={13} /> {file.name}
+                        <button type="button" onClick={() => removeExtraPhoto(idx)} style={{ background: "none", border: "none", color: "#dc2626", fontWeight: 800, cursor: "pointer", padding: 0 }}>×</button>
                       </span>
                     ))}
                   </div>

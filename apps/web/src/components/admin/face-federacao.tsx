@@ -20,6 +20,7 @@ export const FEDERATION_FOLDERS = [
   { key: 'manutencoes', name: 'Manutenções & Chamados', color: '#f97316' },
   { key: 'avanco', name: 'AVANÇO & Mídia', color: '#ec4899' },
   { key: 'cd', name: 'Centro de Desenvolvimento', color: '#6366f1' },
+  { key: 'ponto_eletronico', name: 'Ponto Eletrônico', color: '#0284c7' },
 ];
 
 export function Modular({ user, onNavigateFolder }: { user: RecordModel; onNavigateFolder: (key: string) => void }) {
@@ -48,11 +49,12 @@ export function Modular({ user, onNavigateFolder }: { user: RecordModel; onNavig
     setLoading(true);
     pb.collection('assets').getFullList({ sort: '-created', requestKey: null }).then(setAssetsList).catch(() => {});
     pb.collection('stadiums').getFullList({ sort: '-created', requestKey: null }).then(setStadiumsList).catch(() => {});
-    pb.collection('stadium_photos').getFullList({ sort: '-created', requestKey: null }).then(setStadiumPhotos).catch(() => {});
+    pb.collection('stadium_photos').getList(1, 50, { sort: '-created', requestKey: null }).then(r => setStadiumPhotos(r.items)).catch(() => {});
     pb.collection('users').getFullList({ requestKey: null }).then(setUsersList).catch(() => {});
     pb.files.getToken().then(setFileToken).catch(() => {});
     try {
-      const records = await pb.collection('feed_posts').getFullList({ sort: '-created', requestKey: null });
+      const pageRes = await pb.collection('feed_posts').getList(1, 35, { sort: '-created', requestKey: null });
+      const records = pageRes.items;
       setPosts(records);
     } catch (e) {
       console.error(e);
