@@ -2,9 +2,9 @@
 
 onBootstrap((e) => {
   e.next();
-  const pass = $os.getenv("SMTP_PASS");
-  if (!pass) return;
   try {
+    const pass = $os.getenv("SMTP_PASS");
+    if (!pass) return;
     const settings = $app.settings();
     settings.meta.senderName = "FFMS - Gestão Institucional";
     settings.meta.senderAddress = "cd@futebolms.com.br";
@@ -15,7 +15,8 @@ onBootstrap((e) => {
     settings.smtp.username = "cd@futebolms.com.br";
     settings.smtp.password = pass;
     $app.save(settings);
+    console.log("SMTP configurado com sucesso!");
   } catch (err) {
-    console.log("Erro ao aplicar SMTP:", err);
+    console.log("Aviso SMTP:", err);
   }
 });
