@@ -1,0 +1,21 @@
+/// <reference path="../pb_data/types.d.ts" />
+
+onBootstrap((e) => {
+  e.next();
+  const pass = $os.getenv("SMTP_PASS");
+  if (!pass) return;
+  try {
+    const settings = $app.settings();
+    settings.meta.senderName = "FFMS - Gestão Institucional";
+    settings.meta.senderAddress = "cd@futebolms.com.br";
+    settings.smtp.enabled = true;
+    settings.smtp.host = "https://hostinger.com";
+    settings.smtp.port = 465;
+    settings.smtp.tls = true;
+    settings.smtp.username = "cd@futebolms.com.br";
+    settings.smtp.password = pass;
+    $app.save(settings);
+  } catch (err) {
+    console.log("Erro ao aplicar SMTP:", err);
+  }
+});
