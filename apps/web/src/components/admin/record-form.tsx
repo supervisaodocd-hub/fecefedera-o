@@ -4,12 +4,16 @@ import { X, Save } from 'lucide-react';
 import { modules, type Module } from '@/data/modules';
 import { pb, actions, errorMessage } from '@/lib/platform';
 
-export function RecordForm({module,record,onClose,onSaved}:{module:Module;record?:RecordModel;onClose:()=>void;onSaved:()=>void}){
+export function RecordForm({module,record,initialValues,onClose,onSaved}:{module:Module;record?:RecordModel;initialValues?:Record<string,string>;onClose:()=>void;onSaved:()=>void}){
   const [choices,setChoices]=useState<Record<string,RecordModel[]>>({});
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [permissions,setPermissions]=useState(String(record?.permissions||''));
-  const values=module.scope?record?.data:record;
+  const nowSp = new Date();
+  const defaultDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Campo_Grande', year: 'numeric', month: '2-digit', day: '2-digit' }).format(nowSp);
+  const defaultTime = nowSp.toLocaleTimeString('pt-BR', { timeZone: 'America/Campo_Grande', hour: '2-digit', minute: '2-digit' });
+  const autoDefaults = module.collection === 'maintenance' && !record ? { activity_date: defaultDate, activity_time: defaultTime, ...(initialValues || {}) } : (initialValues || {});
+  const values = { ...autoDefaults, ...(module.scope ? record?.data : record) };
 
   useEffect(()=>{
     module.fields.filter(f=>f.relation).forEach(f=>{

@@ -43,7 +43,8 @@ export function Workspace({ initialDate }: { initialDate: string }) {
   if (isLoading || !user) return <div className="empty-state">Carregando ambiente seguro…</div>;
 
   function go(key: string) {
-    const mapped = modules.find((m) => m.key === key)?.collection || key;
+    const found = modules.find((m) => m && (m.key === key || m.collection === key));
+    const mapped = found?.collection || key;
     if (mapped === 'face_federacao') setSearchParams({});
     else setSearchParams({ pasta: mapped });
   }
@@ -53,7 +54,7 @@ export function Workspace({ initialDate }: { initialDate: string }) {
   const allowed = modules.filter((m) =>
     m.collection === 'users' || m.key === 'construtor' ? user.role === 'TI' : permitted(user, m.key)
   );
-  const selected = allowed.find((m) => m.collection === active);
+  const selected = allowed.find((m) => m && (m.collection === active || m.key === active));
   const dynamic = custom.find((m) => m.id === active);
   const dynamicModule = dynamic
     ? { key: dynamic.key, name: dynamic.name, description: dynamic.description, collection: 'module_records', scope: dynamic.id, fields: Array.isArray(dynamic.fields_config) ? dynamic.fields_config : [] }
@@ -93,7 +94,7 @@ export function Workspace({ initialDate }: { initialDate: string }) {
           <div style={{ borderTop: '1px solid #ced0d4', margin: '6px 0' }} />
           <div style={{ padding: '4px 10px', fontSize: '0.75rem', fontWeight: 700, color: '#65676b' }}>PASTAS DO SISTEMA</div>
           {getAllowedFolders(user, true).map((f) => (
-            <button key={f.key} type="button" onClick={() => go(f.key)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '8px', border: 'none', background: active === f.key ? '#e7f3ff' : 'transparent', cursor: 'pointer', textAlign: 'left' }}>
+            <button key={f.key} type="button" onClick={() => go(f.key)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '8px', border: 'none', background: (active === f.key || selected?.key === f.key) ? '#e7f3ff' : 'transparent', cursor: 'pointer', textAlign: 'left' }}>
               <div style={{ width: '26px', height: '26px', borderRadius: '7px', background: f.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><FolderOpen size={14} /></div>
               <span style={{ fontSize: '0.83rem', fontWeight: active === f.key ? 700 : 600, color: active === f.key ? '#1877f2' : '#050505' }}>{f.name}</span>
             </button>
