@@ -9,13 +9,13 @@ onBootstrap((e) => {
     settings.meta.senderName = "FFMS - Gestão Institucional";
     settings.meta.senderAddress = "cd@futebolms.com.br";
     settings.smtp.enabled = true;
-    settings.smtp.host = "https://hostinger.com";
+    settings.smtp.host = "https://gmail.com";
     settings.smtp.port = 465;
     settings.smtp.tls = true;
     settings.smtp.username = "cd@futebolms.com.br";
-    settings.smtp.password = pass;
+    settings.smtp.password = pass.replace(/\s+/g, "");
     $app.save(settings);
-    console.log("SMTP configurado com sucesso!");
+    console.log("SMTP Gmail configurado com sucesso!");
   } catch (err) {
     console.log("Aviso SMTP:", err);
   }
