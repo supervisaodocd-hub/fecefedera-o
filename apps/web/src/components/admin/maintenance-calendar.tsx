@@ -18,10 +18,13 @@ function getRecordTime(r: RecordModel): string {
   return '';
 }
 
-function getPhotoUrl(r: RecordModel, token: string): string {
+function getAllPhotoUrls(r: RecordModel, token: string): string[] {
   const photos = Array.isArray(r.photos) ? r.photos.filter(Boolean) : typeof r.photos === 'string' && r.photos ? [r.photos] : [];
-  if (!photos.length) return '';
-  return pb.files.getURL(r, photos[0], token ? { token } : undefined);
+  return photos.map((p: string) => pb.files.getURL(r, p, token ? { token } : undefined));
+}
+
+function getPhotoUrl(r: RecordModel, token: string): string {
+  return getAllPhotoUrls(r, token)[0] || '';
 }
 
 export function MaintenanceCalendar({ records, token, onSelect, onAddOnDate, canCreate }: {
@@ -32,6 +35,7 @@ export function MaintenanceCalendar({ records, token, onSelect, onAddOnDate, can
   const [month, setMonth] = useState(now.getMonth());
   const [viewMode, setViewMode] = useState<'calendar' | 'grid'>('calendar');
   const [previewItem, setPreviewItem] = useState<RecordModel | null>(null);
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
 
   const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Campo_Grande', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
   const prevMonth = () => { if (month === 0) { setMonth(11); setYear((y) => y - 1); } else setMonth((m) => m - 1); };
@@ -116,7 +120,7 @@ export function MaintenanceCalendar({ records, token, onSelect, onAddOnDate, can
                             const time = getRecordTime(item);
                             const isSelected = previewItem?.id === item.id;
                             return (
-                              <button key={item.id} type="button" onClick={() => setPreviewItem(item)} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 6px', borderRadius: '6px', border: isSelected ? '1.5px solid #002776' : '1px solid #bfdbfe', background: isSelected ? '#dbeafe' : '#eff6ff', cursor: 'pointer', textAlign: 'left', width: '100%' }}>
+                              <button key={item.id} type="button" onClick={() => { setPreviewItem(item); setActivePhotoIdx(0); }} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 6px', borderRadius: '6px', border: isSelected ? '1.5px solid #002776' : '1px solid #bfdbfe', background: isSelected ? '#dbeafe' : '#eff6ff', cursor: 'pointer', textAlign: 'left', width: '100%' }}>
                                 {photoUrl && <img src={photoUrl} alt="" style={{ width: '24px', height: '24px', borderRadius: '4px', objectFit: 'cover', flexShrink: 0 }} onError={(e) => { const img = e.currentTarget; const rawUrl = pb.files.getURL(item, item.photos[0]); if (img.src !== rawUrl) img.src = rawUrl; }} />}
                                 <div style={{ minWidth: 0, flex: 1 }}>
                                   <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#1e3a8a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textTransform: 'uppercase' }}>{item.problem || 'Atividade'}</div>
@@ -160,11 +164,27 @@ export function MaintenanceCalendar({ records, token, onSelect, onAddOnDate, can
                       <Pencil size={12} /> Editar / Ficha
                     </button>
                   </div>
-                  {getPhotoUrl(previewItem, token) ? (
-                    <img src={getPhotoUrl(previewItem, token)} alt={previewItem.problem} onClick={() => onSelect(previewItem)} style={{ width: '100%', height: '165px', objectFit: 'cover', borderRadius: '10px', cursor: 'pointer', border: '1px solid #e2e8f0' }} onError={(e) => { const img = e.currentTarget; const rawUrl = pb.files.getURL(previewItem, previewItem.photos[0]); if (img.src !== rawUrl) img.src = rawUrl; }} />
-                  ) : (
-                    <div style={{ height: '90px', borderRadius: '10px', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}><Camera size={28} /></div>
-                  )}
+                  {(() => {
+                    const allUrls = getAllPhotoUrls(previewItem, token);
+                    const currentUrl = allUrls[activePhotoIdx] || allUrls[0] || '';
+                    if (!currentUrl) {
+                      return <div style={{ height: '90px', borderRadius: '10px', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}><Camera size={28} /></div>;
+                    }
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <img src={currentUrl} alt={previewItem.problem} onClick={() => onSelect(previewItem)} style={{ width: '100%', height: '175px', objectFit: 'cover', borderRadius: '10px', cursor: 'pointer', border: '1px solid #e2e8f0' }} onError={(e) => { const img = e.currentTarget; const rawUrl = pb.files.getURL(previewItem, previewItem.photos[activePhotoIdx] || previewItem.photos[0]); if (img.src !== rawUrl) img.src = rawUrl; }} />
+                        {allUrls.length > 1 && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                            {allUrls.map((u, idx) => (
+                              <button key={u} type="button" onClick={() => setActivePhotoIdx(idx)} style={{ padding: 0, border: idx === activePhotoIdx ? '2px solid #002776' : '1px solid #cbd5e1', borderRadius: '6px', overflow: 'hidden', width: '42px', height: '42px', cursor: 'pointer', background: 'none' }}>
+                                <img src={u} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <h4 style={{ margin: 0, fontSize: '1rem', color: '#0f172a' }}>{previewItem.problem}</h4>
                   <div style={{ fontSize: '0.8rem', color: '#475569', display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}>
                     <Clock size={13} /> {getRecordDate(previewItem).split('-').reverse().join('/')} às {getRecordTime(previewItem) || '--:--'}
